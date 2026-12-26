@@ -23,48 +23,60 @@
       background: radial-gradient(circle at 50% 0%, #581c87 0%, #1e1040 50%, #050914 100%);
     }
 
-    /* Photorealistic KBC Broadcast Studio Stage & Hot Seat */
     .studio-stage {
-      position: relative; overflow: hidden; border-radius: 14px;
+      position: relative; overflow: hidden; border-radius: 16px;
       background: #070e24 url('img/kbc-studio.jpg') center/cover no-repeat;
-      border: 2px solid #f59e0b; margin-bottom: 14px; padding: 14px 16px 12px;
-      min-height: 220px; display: flex; flex-direction: column; justify-content: space-between;
-      box-shadow: inset 0 0 65px rgba(4,9,24,0.68), 0 10px 30px rgba(0,0,0,0.55);
+      border: 2px solid #f59e0b; padding: 14px 16px 16px;
+      box-shadow: inset 0 0 65px rgba(4,9,24,0.68), 0 12px 34px rgba(0,0,0,0.6);
     }
     .studio-stage::before {
       content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
-      background: linear-gradient(180deg, rgba(6,12,30,0.45) 0%, rgba(6,12,30,0.25) 45%, rgba(6,12,30,0.88) 100%);
+      background: linear-gradient(180deg, rgba(6,12,30,0.42) 0%, rgba(6,12,30,0.52) 48%, rgba(6,12,30,0.92) 100%);
     }
-    .studio-stage.flash-win { border-color: #fde047; box-shadow: inset 0 0 60px rgba(253,224,71,0.35), 0 0 38px rgba(253,224,71,0.45); }
-    .studio-stage.flash-wrong { border-color: #ef4444; box-shadow: inset 0 0 60px rgba(239,68,68,0.45), 0 0 38px rgba(239,68,68,0.45); }
-    .studio-stage.flash-lock { border-color: #f59e0b; box-shadow: inset 0 0 55px rgba(245,158,11,0.35), 0 0 32px rgba(245,158,11,0.4); }
+    .studio-stage.flash-win { border-color: #fde047; box-shadow: inset 0 0 70px rgba(253,224,71,0.38), 0 0 42px rgba(253,224,71,0.45); }
+    .studio-stage.flash-wrong { border-color: #ef4444; box-shadow: inset 0 0 70px rgba(239,68,68,0.45), 0 0 42px rgba(239,68,68,0.45); }
+    .studio-stage.flash-lock { border-color: #f59e0b; box-shadow: inset 0 0 60px rgba(245,158,11,0.38), 0 0 36px rgba(245,158,11,0.4); }
 
-    .studio-top-row { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .studio-top-row { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: stretch; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
     .host-cam {
       display: flex; align-items: center; gap: 11px;
-      background: rgba(7, 13, 30, 0.84); border: 2px solid rgba(253,224,71,0.75);
-      border-radius: 12px; padding: 6px 12px 6px 6px; backdrop-filter: blur(6px);
-      box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+      background: rgba(7, 13, 30, 0.86); border: 2px solid rgba(253,224,71,0.75);
+      border-radius: 12px; padding: 7px 12px 7px 7px; backdrop-filter: blur(6px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.5); transition: box-shadow 0.2s;
     }
-    .host-photo {
-      width: 64px; height: 64px; border-radius: 10px; object-fit: cover; object-position: top;
-      border: 2px solid #fde047;
+    .host-cam.speaking { box-shadow: 0 0 26px rgba(253,224,71,0.65); border-color: #fde047; }
+    .host-photo-wrap { position: relative; width: 72px; height: 72px; flex-shrink: 0; }
+    .host-photo { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; object-position: top; border: 2px solid #fde047; display: block; }
+    .host-cam.speaking .host-photo { animation: hostTalkHead 0.34s ease-in-out infinite alternate; }
+    @keyframes hostTalkHead { from { transform: scale(1); } to { transform: scale(1.035) translateY(-1px); } }
+    .host-mouth {
+      display: none; position: absolute; left: 50%; top: 61%; width: 12px; height: 5px;
+      transform: translateX(-50%); border-radius: 50%;
+      background: radial-gradient(circle, #3b0a0a 40%, #7f1d1d 100%);
+      border: 1px solid rgba(254,215,170,0.45);
+      animation: mouthMove 0.16s ease-in-out infinite alternate;
     }
-    .live-badge {
-      display: inline-flex; align-items: center; gap: 5px;
-      background: rgba(239,68,68,0.88); color: #fff; font-family: var(--font-mono);
-      font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
-      letter-spacing: 0.06em;
+    .host-cam.speaking .host-mouth { display: block; }
+    @keyframes mouthMove { from { height: 2px; width: 10px; } to { height: 7px; width: 13px; } }
+    .aud-cam-card {
+      position: relative; width: 170px; height: 86px; border-radius: 12px; overflow: hidden;
+      border: 2px solid rgba(56,189,248,0.65); background: #070e24;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.5); flex-shrink: 0;
     }
-    .hotseat-tag {
-      background: rgba(7,13,30,0.82); border: 1.5px solid #38bdf8; color: #7dd3fc;
-      font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 5px 10px;
-      border-radius: 999px; backdrop-filter: blur(6px);
+    .aud-cam-card.cheering { border-color: #fde047; box-shadow: 0 0 24px rgba(253,224,71,0.55); }
+    .aud-cam-img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.35s; }
+    .aud-cam-card.cheering .aud-cam-img { transform: scale(1.08); }
+    .aud-cam-lbl {
+      position: absolute; bottom: 0; left: 0; right: 0; padding: 3px 6px;
+      background: rgba(5,10,24,0.82); font-family: var(--font-mono); font-size: 9.5px; font-weight: 800;
+      color: #fde047; text-align: center;
     }
-    .hotseat-monitor {
-      background: linear-gradient(180deg, #0b1634 0%, #060d20 100%);
-      border: 3px solid #3b63a8; border-radius: 16px; padding: 14px;
-      box-shadow: inset 0 0 28px rgba(56,189,248,0.14), 0 10px 26px rgba(0,0,0,0.5);
+    .live-badge { display: inline-flex; align-items: center; gap: 5px; background: rgba(239,68,68,0.88); color: #fff; font-family: var(--font-mono); font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px; letter-spacing: 0.06em; }
+    .hotseat-screen {
+      position: relative; z-index: 3; margin-top: 10px;
+      background: rgba(7, 14, 34, 0.86); border: 2.5px solid rgba(56,189,248,0.7);
+      border-radius: 14px; padding: 14px; backdrop-filter: blur(8px);
+      box-shadow: inset 0 0 28px rgba(56,189,248,0.16), 0 10px 26px rgba(0,0,0,0.55);
     }
     .monitor-bezel {
       display: flex; justify-content: space-between; align-items: center;
@@ -72,9 +84,15 @@
       letter-spacing: 0.08em; padding-bottom: 8px; margin-bottom: 10px;
       border-bottom: 1px solid rgba(56,189,248,0.22);
     }
-    .cheque-real-grid { display: grid; grid-template-columns: 0.95fr 1.15fr; gap: 14px; align-items: center; text-align: left; }
-    @media (max-width: 640px) { .cheque-real-grid { grid-template-columns: 1fr; } }
-    .ipad-real-photo { width: 100%; border-radius: 10px; border: 2px solid #fde047; display: block; object-fit: cover; }
+    .start-curtain {
+      position: absolute; inset: 0; z-index: 15;
+      background: rgba(5, 10, 24, 0.78); backdrop-filter: blur(5px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      padding: 20px; text-align: center;
+    }
+    .cheque-real-grid, .aud-poll-grid, .friend-call-grid { display: grid; grid-template-columns: 0.9fr 1.15fr; gap: 12px; align-items: center; text-align: left; }
+    @media (max-width: 640px) { .cheque-real-grid, .aud-poll-grid, .friend-call-grid { grid-template-columns: 1fr; } }
+    .ipad-real-photo, .poll-real-photo, .friend-real-photo { width: 100%; border-radius: 10px; border: 2px solid #fde047; display: block; object-fit: cover; max-height: 175px; }
 
     .spotlight {
       position: absolute; top: -40px; width: 140px; height: 260px; pointer-events: none;
@@ -147,62 +165,77 @@
   </style>
 </head>
 <body class="light-normal">
-  <div class="wrap" style="max-width:1000px">
+  <div class="wrap" style="max-width:1060px">
     <div class="panel">
-      <!-- PHOTOREALISTIC KBC STUDIO STAGE, REAL AMITABH BACHCHAN PHOTO & HOT SEAT -->
-      <div class="studio-stage" id="studio-stage">
-        <div class="spotlight s1"></div>
-        <div class="spotlight s2"></div>
-        <div class="studio-top-row">
-          <div class="host-cam">
-            <img src="img/host-amitabh.jpg" alt="Amitabh Bachchan" class="host-photo" />
-            <div>
-              <div class="live-badge">● LIVE · KBC STUDIO</div>
-              <div class="mono" style="font-size:13px;font-weight:800;color:#fde047;margin-top:4px">AMITABH BACHCHAN</div>
-              <div class="mono" style="font-size:10.5px;color:#cbd5e1">Host · Kaun Banega Crorepati</div>
+      <div class="kbc-grid">
+        <!-- FULL INTERACTIVE KBC STUDIO STAGE WITH AMITABH BACHCHAN, LIVE AUDIENCE CAM & ON-STAGE HOT SEAT SCREEN -->
+        <div class="studio-stage" id="studio-stage">
+          <div class="spotlight s1"></div>
+          <div class="spotlight s2"></div>
+
+          <!-- Click-to-start curtain unlocks male Indian voice narration immediately on Question 1! -->
+          <div id="start-curtain" class="start-curtain">
+            <img src="img/host-amitabh.jpg" alt="Amitabh Bachchan" style="width:92px;height:92px;border-radius:50%;object-fit:cover;object-position:top;border:3px solid #fde047;box-shadow:0 0 26px rgba(253,224,71,0.55)" />
+            <div style="font-family:var(--font-pixel);font-size:20px;color:#fde047">KAUN BANEGA CROREPATI</div>
+            <div class="mono" style="font-size:12.5px;color:#e2e8f0;max-width:440px">Take your seat in the Hot Seat! Amitabh Bachchan will narrate Question 1 and all 4 options live.</div>
+            <button class="btn btn-gold" id="btn-enter-hotseat" style="font-size:14px;padding:12px 24px">🔥 SIT IN THE HOT SEAT &amp; START SHOW ↑</button>
+          </div>
+
+          <div class="studio-top-row">
+            <div class="host-cam" id="host-cam">
+              <div class="host-photo-wrap">
+                <img src="img/host-amitabh.jpg" alt="Amitabh Bachchan" class="host-photo" />
+                <div class="host-mouth" aria-hidden="true"></div>
+              </div>
+              <div>
+                <div class="live-badge">● LIVE · KBC STUDIO</div>
+                <div class="mono" style="font-size:13px;font-weight:800;color:#fde047;margin-top:4px">AMITABH BACHCHAN</div>
+                <div class="mono" style="font-size:10px;color:#cbd5e1" id="host-voice-tag">🎙️ Male Indian Host Voice</div>
+              </div>
+            </div>
+
+            <div class="aud-cam-card" id="aud-cam-card">
+              <img id="aud-cam-img" src="img/kbc-studio.jpg" alt="Live KBC Studio Audience" class="aud-cam-img" />
+              <div id="aud-crowd-pill" class="aud-cam-lbl">👥 LIVE STUDIO AUDIENCE</div>
             </div>
           </div>
-          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
-            <span class="hotseat-tag">🔥 HOT SEAT · YOU ARE SEATED</span>
-            <span id="aud-crowd-pill" class="hotseat-tag" style="border-color:#fde047;color:#fde047">👥 LIVE STUDIO AUDIENCE</span>
-          </div>
-        </div>
-        <div id="host-speech" class="host-speech">🎙️ "Deviyon aur Sajjanon, swagat hai aapka Kaun Banega Crorepati mein! Let's begin!"</div>
-      </div>
 
-      <div class="kbc-grid">
-        <div class="hotseat-monitor">
-          <div class="monitor-bezel">
-            <span>🖥️ HOT SEAT INTERACTIVE SCREEN · CLICK YOUR ANSWER BELOW</span>
-            <span style="color:#fde047">KBC COMPUTER JI</span>
-          </div>
-          <div class="lifelines">
-            <button class="ll-btn" id="ll-50">✂️ 50:50</button>
-            <button class="ll-btn" id="ll-aud">📊 Audience Poll</button>
-            <button class="ll-btn" id="ll-phone">📞 Phone-a-Friend</button>
-            <button class="ll-btn" id="ll-dip">🎯 Double Dip</button>
-            <button class="voice-btn" id="btn-voice">🎙️ Host Voice: ON</button>
-            <span class="stat-pill" id="unseen-pill" style="font-size:11px;color:#94a3b8;margin-left:auto">8,067-Question Bank</span>
-          </div>
-          <div class="timer-row">
-            <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
-            <div class="timer-badge" id="timer-badge">⏱️ 30s</div>
-          </div>
-          <div class="q-box">
-            <div class="q-num mono" id="q-num">QUESTION 1 OF 16 · ₹1,000</div>
-            <div class="q-text" id="q-text">Loading...</div>
-          </div>
-          <div id="ll-banner" class="ll-banner"></div>
-          <div id="ovation-banner" class="ovation-banner"></div>
-          <div id="aud-box" class="aud-box"></div>
-          <div id="phone-box" class="phone-box"></div>
-          <div id="cheque-box" class="cheque-box"></div>
-          <div class="opts" id="opts"></div>
-          <div class="kbc-foot">
-            <span class="stat-pill" id="safe-pill">🛡️ Safe Haven: ₹0</span>
-            <div style="display:flex;gap:8px">
-              <button class="btn btn-ghost" id="btn-quit">🚪 Quit &amp; Take Winnings</button>
-              <button class="btn btn-gold" id="btn-restart" style="display:none">↻ New 16-Question Game</button>
+          <div id="host-speech" class="host-speech">🎙️ "Deviyon aur Sajjanon, swagat hai aapka Kaun Banega Crorepati mein!"</div>
+
+          <!-- ON-STAGE INTERACTIVE HOT SEAT COMPUTER SCREEN -->
+          <div class="hotseat-screen">
+            <div class="monitor-bezel">
+              <span>🖥️ HOT SEAT SCREEN · CLICK YOUR ANSWER ON SCREEN</span>
+              <span style="color:#fde047">KBC COMPUTER JI</span>
+            </div>
+            <div class="lifelines">
+              <button class="ll-btn" id="ll-50">✂️ 50:50</button>
+              <button class="ll-btn" id="ll-aud">📊 Audience Poll</button>
+              <button class="ll-btn" id="ll-phone">📞 Phone-a-Friend</button>
+              <button class="ll-btn" id="ll-dip">🎯 Double Dip</button>
+              <button class="voice-btn" id="btn-voice">🎙️ Host Voice: ON</button>
+              <span class="stat-pill" id="unseen-pill" style="font-size:10.5px;color:#94a3b8;margin-left:auto">8,067-Question Bank</span>
+            </div>
+            <div class="timer-row">
+              <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+              <div class="timer-badge" id="timer-badge">⏱️ 30s</div>
+            </div>
+            <div class="q-box">
+              <div class="q-num mono" id="q-num">QUESTION 1 OF 16 · ₹1,000</div>
+              <div class="q-text" id="q-text">Click "Sit in the Hot Seat" to begin!</div>
+            </div>
+            <div id="ll-banner" class="ll-banner"></div>
+            <div id="ovation-banner" class="ovation-banner"></div>
+            <div id="aud-box" class="aud-box"></div>
+            <div id="phone-box" class="phone-box"></div>
+            <div id="cheque-box" class="cheque-box"></div>
+            <div class="opts" id="opts"></div>
+            <div class="kbc-foot">
+              <span class="stat-pill" id="safe-pill">🛡️ Safe Haven: ₹0</span>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-ghost" id="btn-quit">🚪 Quit &amp; Take Winnings</button>
+                <button class="btn btn-gold" id="btn-restart" style="display:none">↻ New 16-Question Game</button>
+              </div>
             </div>
           </div>
         </div>
@@ -363,16 +396,21 @@
 
     function renderStudioAudience(standingCount = 0) {
       const pill = document.getElementById('aud-crowd-pill');
-      if (!pill) return;
+      const card = document.getElementById('aud-cam-card');
+      const img = document.getElementById('aud-cam-img');
+      if (!pill || !card || !img) return;
       if (standingCount <= 0) {
+        img.src = 'img/kbc-studio.jpg';
+        card.classList.remove('cheering');
         pill.textContent = '👥 LIVE STUDIO AUDIENCE';
-        pill.style.background = 'rgba(7,13,30,0.82)';
       } else if (standingCount >= 12) {
-        pill.textContent = '👏🙌 FULL STUDIO STANDING OVATION!!';
-        pill.style.background = 'rgba(245,158,11,0.35)';
+        img.src = 'img/audience-cheer.jpg';
+        card.classList.add('cheering');
+        pill.textContent = '👏 FULL STANDING OVATION!!';
       } else {
-        pill.textContent = `👏🙌 ${standingCount * 15}+ AUDIENCE STANDING & CHEERING!`;
-        pill.style.background = 'rgba(245,158,11,0.28)';
+        img.src = 'img/audience-cheer.jpg';
+        card.classList.add('cheering');
+        pill.textContent = `👏 ${standingCount * 15}+ STANDING & CHEERING!`;
       }
     }
 
@@ -428,51 +466,65 @@
       window.speechSynthesis.onvoiceschanged = refreshVoices;
     }
 
-    function pickIndianVoice() {
+    const FEMALE_VOICE_RE = /zira|aria|jenny|neerja|heera|swara|kalpana|samantha|victoria|female|woman|hazel|susan|catherine|linda|emma|olivia|sonia|libby|maisie|karen|moira|tessa|fiona/i;
+    function pickIndianMaleVoice() {
       if (!cachedVoices.length) refreshVoices();
+      const nonFemale = cachedVoices.filter(v => !FEMALE_VOICE_RE.test(v.name));
       return (
-        // 1. Best: Natural / Online Neural Indian English or Hindi voices (far livelier than local SAPI!)
-        cachedVoices.find(v => /en[-_]IN/i.test(v.lang) && /natural|online|google|prabhat|neerja/i.test(v.name)) ||
-        cachedVoices.find(v => /hi[-_]IN/i.test(v.lang) && /natural|online|google|madhur|swara/i.test(v.name)) ||
-        // 2. Any Indian English or Hindi voice
-        cachedVoices.find(v => /en[-_]IN/i.test(v.lang)) ||
-        cachedVoices.find(v => /hi[-_]IN/i.test(v.lang)) ||
-        cachedVoices.find(v => /india|hindi/i.test(v.name)) ||
-        // 3. Fallback: any Natural / Google voice rather than robotic legacy voices
-        cachedVoices.find(v => /natural|online|google/i.test(v.name) && /^en/i.test(v.lang)) ||
+        // 1. Best: Male Indian English / Hindi neural voices (Prabhat, Ravi, Rishi, Madhur, Hemant)
+        nonFemale.find(v => /en[-_]IN/i.test(v.lang) && /prabhat|ravi|rishi|male|google/i.test(v.name)) ||
+        nonFemale.find(v => /hi[-_]IN/i.test(v.lang) && /madhur|hemant|male|google/i.test(v.name)) ||
+        nonFemale.find(v => /en[-_]IN|hi[-_]IN/i.test(v.lang)) ||
+        // 2. Any Indian/Hindi voice if only one exists
+        cachedVoices.find(v => /en[-_]IN|hi[-_]IN/i.test(v.lang)) ||
+        // 3. Fallback: Deep Male English voice (set lang=en-IN)
+        nonFemale.find(v => /natural|online|google|andrew|guy|david|mark|daniel/i.test(v.name) && /^en/i.test(v.lang)) ||
+        nonFemale.find(v => /^en/i.test(v.lang)) ||
         null
       );
     }
 
-    // Lively, dramatic KBC Host Voice with mood-based pitch, tempo & dramatic beats!
+    function setHostSpeaking(isSpeaking) {
+      const cam = document.getElementById('host-cam');
+      if (cam) cam.classList.toggle('speaking', isSpeaking);
+    }
+
+    // Lively, dramatic MALE Indian KBC Host Voice with animated mouth & full option narration!
     function speakHost(text, mood = 'question') {
       document.getElementById('host-speech').textContent = `🎙️ "${text}"`;
-      if (!voiceOn || !('speechSynthesis' in window)) return;
+      if (!voiceOn || !('speechSynthesis' in window)) { setHostSpeaking(false); return; }
       try {
         window.speechSynthesis.cancel();
-        const pref = pickIndianVoice();
+        const pref = pickIndianMaleVoice();
+        const tag = document.getElementById('host-voice-tag');
+        if (tag && pref) tag.textContent = `🎙️ ${pref.name.slice(0, 26)}`;
         const profiles = {
-          question: { pitch: 1.02, rate: 0.98 },
-          lock:     { pitch: 0.93, rate: 0.88 },
-          win:      { pitch: 1.13, rate: 1.06 },
-          jackpot:  { pitch: 1.18, rate: 1.08 },
-          wrong:    { pitch: 0.90, rate: 0.89 },
-          lifeline: { pitch: 1.08, rate: 1.04 }
+          question: { pitch: 0.92, rate: 0.98 },
+          lock:     { pitch: 0.86, rate: 0.88 },
+          win:      { pitch: 1.04, rate: 1.05 },
+          jackpot:  { pitch: 1.08, rate: 1.07 },
+          wrong:    { pitch: 0.84, rate: 0.88 },
+          lifeline: { pitch: 0.98, rate: 1.03 }
         };
         const prof = profiles[mood] || profiles.question;
-        // Split into dramatic phrases on ! / ? / ... for expressive human pacing
         const parts = String(text).split(/(?<=[!?…])\s+|\.\.\.\s*/).filter(Boolean);
+        let activeCount = parts.length;
         parts.forEach((seg, si) => {
           const u = new SpeechSynthesisUtterance(seg);
           if (pref) { u.voice = pref; u.lang = pref.lang; }
           else u.lang = 'en-IN';
-          const lift = seg.endsWith('!') ? 0.05 : (seg.endsWith('?') ? 0.04 : 0);
-          u.pitch = Math.min(1.22, Math.max(0.86, prof.pitch + lift + (si % 2 === 1 ? 0.02 : 0)));
+          const lift = seg.endsWith('!') ? 0.04 : (seg.endsWith('?') ? 0.03 : 0);
+          u.pitch = Math.min(1.12, Math.max(0.80, prof.pitch + lift + (si % 2 === 1 ? 0.02 : 0)));
           u.rate = prof.rate;
-          u.volume = 0.98;
+          u.volume = Math.max(0.15, Arcade.getVolumeScale());
+          u.onstart = () => setHostSpeaking(true);
+          u.onend = u.onerror = () => {
+            activeCount--;
+            if (activeCount <= 0) setHostSpeaking(false);
+          };
           window.speechSynthesis.speak(u);
         });
-      } catch (_) {}
+      } catch (_) { setHostSpeaking(false); }
     }
 
     function setStudioMood(mood) {
@@ -693,7 +745,9 @@
       opts.querySelectorAll('.opt-btn').forEach(b => b.addEventListener('click', () => pick(Number(b.dataset.i), b)));
       renderLadder();
       startQuestionTimer();
-      speakHost(`Question ${idx + 1} for ${PRIZES[idx]}! ${item.q}`, 'question');
+      // Narrate the question AND all 4 options A, B, C, D in Amitabh's male Indian host voice!
+      const intro = idx === 0 ? 'Deviyon aur Sajjanon, swagat hai aapka Kaun Banega Crorepati mein! ' : '';
+      speakHost(`${intro}Question ${idx + 1} for ${PRIZES[idx]}! ${item.q} Option A: ${item.o[0]}. Option B: ${item.o[1]}. Option C: ${item.o[2]}. Option D: ${item.o[3]}.`, 'question');
     }
 
     function pick(i, btn) {
@@ -847,8 +901,14 @@
           live[k] = v; left -= v;
         });
         audBox.innerHTML = `
-          <div class="aud-title">📊 AUDIENCE IS VOTING... (${secsLeft}s)</div>
-          <div class="aud-live-row">${L.map((ch, k) => `<span style="color:${visible.includes(k) ? '#38bdf8' : '#475569'}">${ch}: ${live[k]}%</span>`).join('')}</div>
+          <div class="aud-title">📊 AUDIENCE IS PRESSING THEIR VOTING KEYPADS... (${secsLeft}s)</div>
+          <div class="aud-poll-grid">
+            <img src="img/audience-voting.jpg" alt="Studio audience pressing voting meter buttons" class="poll-real-photo" />
+            <div>
+              <div class="aud-live-row">${L.map((ch, k) => `<span style="color:${visible.includes(k) ? '#38bdf8' : '#475569'}">${ch}: ${live[k]}%</span>`).join('')}</div>
+              <div class="mono" style="font-size:11px;color:#94a3b8;text-align:center">⏸️ Timer paused while audience votes...</div>
+            </div>
+          </div>
         `;
         Arcade.beep(420 + Math.floor(Math.random() * 180), 0.03, 'triangle', 0.05);
 
@@ -858,7 +918,10 @@
           const imgSrc = renderAudienceBarChartSvg(finalPcts, visible);
           audBox.innerHTML = `
             <div class="aud-title">📊 FINAL AUDIENCE POLL RESULTS</div>
-            <img class="aud-chart-img" src="${imgSrc}" alt="Audience Poll Bar Chart" />
+            <div class="aud-poll-grid">
+              <img src="img/audience-voting.jpg" alt="Studio audience voting meter" class="poll-real-photo" />
+              <img class="aud-chart-img" src="${imgSrc}" alt="Audience Poll Bar Chart" />
+            </div>
           `;
           Arcade.sfxWin();
           const topIdx = finalPcts.indexOf(Math.max(...finalPcts));
@@ -913,17 +976,22 @@
 
       phoneTimers.push(setTimeout(() => {
         phBox.innerHTML = `
-          <div class="phone-top">
-            <div class="phone-avatar talking">🗣️</div>
+          <div class="friend-call-grid">
+            <img src="img/friend-call.jpg" alt="Friend on Phone-a-Friend video call" class="friend-real-photo" style="border-color:#34d399" />
             <div>
-              <div class="mono" style="font-size:12.5px;font-weight:800;color:#34d399">
-                🟢 ${friendName.toUpperCase()} IS TALKING
-                <span class="phone-bars"><span></span><span></span><span></span></span>
+              <div class="phone-top">
+                <div class="phone-avatar talking">🗣️</div>
+                <div>
+                  <div class="mono" style="font-size:12.5px;font-weight:800;color:#34d399">
+                    🟢 ${friendName.toUpperCase()} IS TALKING
+                    <span class="phone-bars"><span></span><span></span><span></span></span>
+                  </div>
+                  <div class="mono" style="font-size:10.5px;color:#94a3b8">⏸️ Timer resumes when call ends</div>
+                </div>
               </div>
-              <div class="mono" style="font-size:11px;color:#94a3b8">⏸️ Timer resumes when call ends</div>
+              <div class="phone-text" id="phone-live-text">""</div>
             </div>
           </div>
-          <div class="phone-text" id="phone-live-text">""</div>
         `;
         // Speak in a distinct Indian-accented friend voice if Host Voice is ON
         if (voiceOn && 'speechSynthesis' in window) {
@@ -998,7 +1066,12 @@
     });
 
     gameQs = pickSession();
-    loadQ();
+    renderLadder();
+    document.getElementById('btn-enter-hotseat').addEventListener('click', () => {
+      document.getElementById('start-curtain').style.display = 'none';
+      refreshVoices();
+      loadQ();
+    });
   </script>
 </body>
 </html>
