@@ -327,19 +327,55 @@
       } catch (_) {}
     }
 
-    function speakHost(text) {
+    let cachedVoices = [];
+    function refreshVoices() {
+      if (!('speechSynthesis' in window)) return;
+      cachedVoices = window.speechSynthesis.getVoices() || [];
+    }
+    if ('speechSynthesis' in window) {
+      refreshVoices();
+      window.speechSynthesis.onvoiceschanged = refreshVoices;
+    }
+
+    function pickLivelyVoice() {
+      if (!cachedVoices.length) refreshVoices();
+      return (
+        // Prefer Natural / Online Neural / Google English voices over robotic local SAPI voices!
+        cachedVoices.find(v => /en[-_]US/i.test(v.lang) && /natural|online|google|andrew|guy|aria|jenny/i.test(v.name)) ||
+        cachedVoices.find(v => /en[-_]GB/i.test(v.lang) && /natural|online|google|ryan|sonia/i.test(v.name)) ||
+        cachedVoices.find(v => /natural|online|google/i.test(v.name) && /^en/i.test(v.lang)) ||
+        cachedVoices.find(v => /en[-_]US/i.test(v.lang)) ||
+        cachedVoices[0] || null
+      );
+    }
+
+    // Lively, dramatic Millionaire Host Voice with mood-based pitch, tempo & expressive pauses!
+    function speakHost(text, mood = 'question') {
       document.getElementById('host-speech').textContent = `🎙️ "${text}"`;
       if (!voiceOn || !('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        const voices = window.speechSynthesis.getVoices();
-        const pref = voices.find(v => /en-US/i.test(v.lang) && /male|david|guy|google/i.test(v.name))
-          || voices.find(v => /en-US/i.test(v.lang))
-          || voices[0];
-        if (pref) u.voice = pref;
-        u.pitch = 0.85; u.rate = 0.96; u.volume = 0.95;
-        window.speechSynthesis.speak(u);
+        const pref = pickLivelyVoice();
+        const profiles = {
+          question: { pitch: 1.03, rate: 0.99 },
+          lock:     { pitch: 0.94, rate: 0.88 },
+          win:      { pitch: 1.14, rate: 1.07 },
+          jackpot:  { pitch: 1.18, rate: 1.09 },
+          wrong:    { pitch: 0.91, rate: 0.89 },
+          lifeline: { pitch: 1.09, rate: 1.05 }
+        };
+        const prof = profiles[mood] || profiles.question;
+        const parts = String(text).split(/(?<=[!?…])\s+|\.\.\.\s*/).filter(Boolean);
+        parts.forEach((seg, si) => {
+          const u = new SpeechSynthesisUtterance(seg);
+          if (pref) { u.voice = pref; u.lang = pref.lang; }
+          else u.lang = 'en-US';
+          const lift = seg.endsWith('!') ? 0.05 : (seg.endsWith('?') ? 0.04 : 0);
+          u.pitch = Math.min(1.22, Math.max(0.86, prof.pitch + lift + (si % 2 === 1 ? 0.02 : 0)));
+          u.rate = prof.rate;
+          u.volume = 0.98;
+          window.speechSynthesis.speak(u);
+        });
       } catch (_) {}
     }
 
@@ -438,7 +474,7 @@
             const spoken = amountStr === '$0'
               ? 'Tough break tonight! Come back and try the Hot Seat again soon!'
               : `Congratulations! You are walking away with ${amountStr}! I am signing and sending your official Millionaire check right now!`;
-            speakHost(spoken);
+            speakHost(spoken, amountStr === '$0' ? 'wrong' : 'jackpot');
           }, 420));
         }
       };
@@ -575,7 +611,7 @@
       opts.querySelectorAll('.opt-btn').forEach(b => b.addEventListener('click', () => pick(Number(b.dataset.i), b)));
       renderLadder();
       startQuestionTimer();
-      speakHost(`Question ${idx + 1} for ${PRIZES[idx]}. ${curQ.q}`);
+      speakHost(`For ${PRIZES[idx]}! Here is Question ${idx + 1}: ${curQ.q}`, 'question');
     }
 
     function pick(i, btn) {
@@ -586,7 +622,7 @@
       btn.classList.add('locked');
       setStudioMood('lock');
       sfxLock();
-      document.getElementById('host-speech').textContent = `🎙️ "Final answer ${L[i]}... Let's see if you're right!"`;
+      speakHost(`Option ${L[i]}... Final answer! Let's see if you're right!`, 'lock');
 
       setTimeout(() => {
         btn.classList.remove('locked');
@@ -613,7 +649,7 @@
           if (idx === 14) {
             end(`🎉 MILLIONAIRE!! You conquered all 15 questions and won ${PRIZES[14]}!!`, PRIZES[14]);
           } else {
-            speakHost(`That is the right answer! You have won ${PRIZES[idx]}!`);
+            speakHost(`YES!! That is the RIGHT answer!! You just won ${PRIZES[idx]}!`, idx >= 13 ? 'jackpot' : 'win');
             setTimeout(() => { idx++; loadQ(); }, idx >= 11 ? 2200 : 1500);
           }
         } else {
@@ -639,7 +675,7 @@
       [0,1,2,3].filter(x => x !== curQ.a).sort(() => Math.random()-0.5).slice(0,2)
         .forEach(w => document.querySelector(`.opt-btn[data-i="${w}"]`)?.classList.add('eliminated'));
       Arcade.sfxHit();
-      speakHost('Computer, please take away two wrong answers.');
+      speakHost('Computer! Take away two wrong answers right now!', 'lifeline');
     };
 
     function renderAudienceBarChartSvg(pcts, visible) {
@@ -693,7 +729,7 @@
       const L = ['A','B','C','D'];
       setTimerPaused(true);
       audBox.style.display = 'block';
-      speakHost('Audience, on your keypads, vote now!');
+      speakHost('Audience! Grab your keypads... vote now!', 'lifeline');
       const voteMs = 6000 + Math.floor(Math.random() * 2500);
       const startT = performance.now();
 
@@ -721,7 +757,7 @@
           `;
           Arcade.sfxWin();
           const topIdx = finalPcts.indexOf(Math.max(...finalPcts));
-          speakHost(`The audience results are in! Option ${L[topIdx]} has ${finalPcts[topIdx]} percent.`);
+          speakHost(`The audience is in! Option ${L[topIdx]} leads with ${finalPcts[topIdx]} percent!`, 'win');
         }
       };
       updateLive();

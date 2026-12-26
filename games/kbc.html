@@ -466,7 +466,7 @@
             const spoken = amountStr === '₹0'
               ? 'Afsos, aaj aap khali haath jaa rahe hain. Phir zaroor kheliye Kaun Banega Crorepati!'
               : `Bahut bahut badhai! Aap jeet chuke hain ${amountStr}. Main apne digital pad par yeh rashi type karke seedhe aapke account mein transfer kar raha hoon! Namaskar!`;
-            speakHost(spoken);
+            speakHost(spoken, amountStr === '₹0' ? 'wrong' : 'jackpot');
           }, 420));
         }
       };
@@ -487,37 +487,47 @@
     function pickIndianVoice() {
       if (!cachedVoices.length) refreshVoices();
       return (
-        // 1. Best: Natural Indian English male/neural voices (Prabhat, Ravi, Rishi, Google en-IN)
-        cachedVoices.find(v => /en[-_]IN/i.test(v.lang) && /prabhat|ravi|rishi|male|google/i.test(v.name)) ||
-        // 2. Any Indian English voice (Heera, Neerja, etc.)
+        // 1. Best: Natural / Online Neural Indian English or Hindi voices (far livelier than local SAPI!)
+        cachedVoices.find(v => /en[-_]IN/i.test(v.lang) && /natural|online|google|prabhat|neerja/i.test(v.name)) ||
+        cachedVoices.find(v => /hi[-_]IN/i.test(v.lang) && /natural|online|google|madhur|swara/i.test(v.name)) ||
+        // 2. Any Indian English or Hindi voice
         cachedVoices.find(v => /en[-_]IN/i.test(v.lang)) ||
-        // 3. Native Hindi voice (Google हिन्दी, Microsoft Madhur / Hemant / Swara — speaks English with authentic Hindi accent!)
-        cachedVoices.find(v => /hi[-_]IN/i.test(v.lang) && /madhur|hemant|male|google/i.test(v.name)) ||
         cachedVoices.find(v => /hi[-_]IN/i.test(v.lang)) ||
-        // 4. Any voice with India / Hindi in its name
         cachedVoices.find(v => /india|hindi/i.test(v.name)) ||
+        // 3. Fallback: any Natural / Google voice rather than robotic legacy voices
+        cachedVoices.find(v => /natural|online|google/i.test(v.name) && /^en/i.test(v.lang)) ||
         null
       );
     }
 
-    function speakHost(text) {
+    // Lively, dramatic KBC Host Voice with mood-based pitch, tempo & dramatic beats!
+    function speakHost(text, mood = 'question') {
       document.getElementById('host-speech').textContent = `🎙️ "${text}"`;
       if (!voiceOn || !('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
         const pref = pickIndianVoice();
-        if (pref) {
-          u.voice = pref;
-          u.lang = pref.lang;
-        } else {
-          u.lang = 'en-IN';
-        }
-        // Natural warm baritone (avoid robotic over-pitched distortion)
-        u.pitch = 0.90;
-        u.rate = 0.95;
-        u.volume = 0.95;
-        window.speechSynthesis.speak(u);
+        const profiles = {
+          question: { pitch: 1.02, rate: 0.98 },
+          lock:     { pitch: 0.93, rate: 0.88 },
+          win:      { pitch: 1.13, rate: 1.06 },
+          jackpot:  { pitch: 1.18, rate: 1.08 },
+          wrong:    { pitch: 0.90, rate: 0.89 },
+          lifeline: { pitch: 1.08, rate: 1.04 }
+        };
+        const prof = profiles[mood] || profiles.question;
+        // Split into dramatic phrases on ! / ? / ... for expressive human pacing
+        const parts = String(text).split(/(?<=[!?…])\s+|\.\.\.\s*/).filter(Boolean);
+        parts.forEach((seg, si) => {
+          const u = new SpeechSynthesisUtterance(seg);
+          if (pref) { u.voice = pref; u.lang = pref.lang; }
+          else u.lang = 'en-IN';
+          const lift = seg.endsWith('!') ? 0.05 : (seg.endsWith('?') ? 0.04 : 0);
+          u.pitch = Math.min(1.22, Math.max(0.86, prof.pitch + lift + (si % 2 === 1 ? 0.02 : 0)));
+          u.rate = prof.rate;
+          u.volume = 0.98;
+          window.speechSynthesis.speak(u);
+        });
       } catch (_) {}
     }
 
@@ -689,7 +699,7 @@
       opts.querySelectorAll('.opt-btn').forEach(b => b.addEventListener('click', () => pick(Number(b.dataset.i), b)));
       renderLadder();
       startQuestionTimer();
-      speakHost(`Question ${idx + 1} for ${PRIZES[idx]}. ${item.q}`);
+      speakHost(`Question ${idx + 1} for ${PRIZES[idx]}! ${item.q}`, 'question');
     }
 
     function pick(i, btn) {
@@ -701,7 +711,7 @@
       btn.classList.add('locked');
       setStudioMood('lock');
       sfxLock();
-      document.getElementById('host-speech').textContent = `🎙️ "Computer ji, Option ${L[i]} ko lock kiya jaaye..."`;
+      speakHost(`Computer ji... Option ${L[i]} ko lock kiya jaaye!`, 'lock');
 
       setTimeout(() => {
         btn.classList.remove('locked');
@@ -730,8 +740,8 @@
           if (idx === 15) {
             endGame(`🎉 MAHA-CROREPATI!! You conquered all 16 questions and won ${PRIZES[15]}!!`, PRIZES[15]);
           } else {
-            const praise = idx >= 14 ? `Adbhut! Ek Crore! The studio is on its feet! You win ${PRIZES[idx]}!` : `Sahi jawab! You win ${PRIZES[idx]}!`;
-            speakHost(praise);
+            const praise = idx >= 14 ? `Adbhut!! Ek Crore!! The entire studio is on its feet! You win ${PRIZES[idx]}!` : `Sahi jawab!! Brilliant! You win ${PRIZES[idx]}!`;
+            speakHost(praise, idx >= 14 ? 'jackpot' : 'win');
             setTimeout(() => { idx++; loadQ(); }, idx >= 11 ? 2200 : 1500);
           }
         } else {
@@ -740,7 +750,7 @@
             btn.classList.add('wrong'); btn.disabled = true;
             setStudioMood('normal');
             Arcade.beep(240, 0.14, 'sawtooth');
-            speakHost('Oh! Not that one — but Double Dip gives you one more chance!');
+            speakHost('Ohhh! Not that one — but Double Dip gives you one more shot!', 'lifeline');
             showBanner('🎯 Double Dip saved you! You have 1 more guess on this question.');
             return;
           }
@@ -774,7 +784,7 @@
       [0,1,2,3].filter(x => x !== item.a).sort(() => Math.random() - 0.5).slice(0, 2)
         .forEach(w => document.querySelector(`.opt-btn[data-i="${w}"]`)?.classList.add('eliminated'));
       Arcade.sfxHit();
-      speakHost('Computer ji, do galat jawab hata dijiye! Fifty-fifty applied.');
+      speakHost('Computer ji! Do galat jawab hata dijiye! Fifty-fifty applied!', 'lifeline');
     });
 
     function renderAudienceBarChartSvg(pcts, visible) {
@@ -829,7 +839,7 @@
       const L = ['A','B','C','D'];
       setTimerPaused(true);
       audBox.style.display = 'block';
-      speakHost('Audience, please cast your votes now!');
+      speakHost('Audience! Ready on your keypads... vote now!', 'lifeline');
       const voteMs = 6000 + Math.floor(Math.random() * 2500);
       const startT = performance.now();
 
@@ -858,7 +868,7 @@
           `;
           Arcade.sfxWin();
           const topIdx = finalPcts.indexOf(Math.max(...finalPcts));
-          speakHost(`The audience has voted! Option ${L[topIdx]} leads with ${finalPcts[topIdx]} percent.`);
+          speakHost(`The audience has spoken! Option ${L[topIdx]} leads with ${finalPcts[topIdx]} percent!`, 'win');
         }
       };
       updateLive();
@@ -967,7 +977,7 @@
       used.dip = true; this.disabled = true; doubleDipActive = true;
       showBanner('🎯 Double Dip active! You get TWO guesses on this question.');
       Arcade.sfxHit();
-      speakHost('Double Dip activated! You have two guesses.');
+      speakHost('Double Dip activated! Two guesses on the Hot Seat!', 'lifeline');
     });
 
     const voiceBtn = document.getElementById('btn-voice');
