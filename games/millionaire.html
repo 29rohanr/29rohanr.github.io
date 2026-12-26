@@ -7,51 +7,188 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="shared.css" />
   <style>
-    .mil-grid { display: grid; grid-template-columns: 1.55fr 0.7fr; gap: 16px; }
-    @media (max-width: 760px) { .mil-grid { grid-template-columns: 1fr; } }
-    .ladder { display: flex; flex-direction: column-reverse; gap: 4px; background: #081229; padding: 12px; border-radius: 12px; border: 1px solid #1e3a6e; }
-    .step { display: flex; justify-content: space-between; padding: 4px 10px; border-radius: 6px; font-family: var(--font-mono); font-size: 11.5px; color: #94a3b8; }
+    body { transition: background 0.6s ease; }
+    body.light-normal { background: radial-gradient(circle at 50% 0%, #102a68 0%, #091432 52%, #050914 100%); }
+    body.light-win    { background: radial-gradient(circle at 50% 0%, #4d3808 0%, #102a56 55%, #050914 100%); }
+    body.light-wrong  { background: radial-gradient(circle at 50% 0%, #4c1118 0%, #180d26 55%, #050914 100%); }
+    body.light-mil    { background: radial-gradient(circle at 50% 0%, #3b1c7a 0%, #111842 52%, #050914 100%); }
+
+    .studio-stage {
+      position: relative; overflow: hidden; border-radius: 14px;
+      background: radial-gradient(ellipse at 50% 10%, rgba(56,189,248,0.24), #070e24 72%);
+      border: 2px solid #2b4e8c; margin-bottom: 14px; padding: 10px 14px 8px;
+      box-shadow: inset 0 0 40px rgba(0,0,0,0.55);
+    }
+    .studio-stage.flash-win { border-color: #fde047; box-shadow: 0 0 34px rgba(253,224,71,0.35); }
+    .studio-stage.flash-wrong { border-color: #ef4444; box-shadow: 0 0 34px rgba(239,68,68,0.35); }
+    .studio-stage.flash-lock { border-color: #38bdf8; box-shadow: 0 0 28px rgba(56,189,248,0.35); }
+
+    .spotlight {
+      position: absolute; top: -40px; width: 140px; height: 260px; pointer-events: none;
+      background: linear-gradient(180deg, rgba(56,189,248,0.24), rgba(56,189,248,0));
+      transform-origin: top center; filter: blur(4px);
+    }
+    .spotlight.s1 { left: 16%; animation: sweepL 5.5s ease-in-out infinite alternate; }
+    .spotlight.s2 { right: 16%; animation: sweepR 6.2s ease-in-out infinite alternate; background: linear-gradient(180deg, rgba(253,224,71,0.18), rgba(253,224,71,0)); }
+    @keyframes sweepL { from { transform: rotate(-22deg); } to { transform: rotate(16deg); } }
+    @keyframes sweepR { from { transform: rotate(22deg); } to { transform: rotate(-16deg); } }
+
+    .stage-svg { display: block; width: 100%; max-height: 158px; position: relative; z-index: 2; }
+    .host-speech {
+      position: relative; z-index: 3; margin-top: 6px; padding: 8px 12px;
+      border-radius: 10px; background: rgba(9, 18, 40, 0.88);
+      border: 1px solid rgba(56,189,248,0.48);
+      font-family: var(--font-mono); font-size: 12px; color: #bae6fd; text-align: center;
+    }
+
+    .mil-grid { display: grid; grid-template-columns: 1.55fr 0.72fr; gap: 16px; }
+    @media (max-width: 780px) { .mil-grid { grid-template-columns: 1fr; } }
+    .ladder { display: flex; flex-direction: column-reverse; gap: 3px; background: #081229; padding: 10px; border-radius: 12px; border: 1px solid #1e3a6e; }
+    .step { display: flex; justify-content: space-between; padding: 3px 9px; border-radius: 6px; font-family: var(--font-mono); font-size: 11px; color: #94a3b8; }
     .step.safe { color: #fde047; font-weight: 800; }
     .step.done { color: #34d399; }
     .step.curr { background: linear-gradient(90deg, #0284c7, #38bdf8); color: #fff; font-weight: 800; }
-    .lifelines { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-    .ll-btn { padding: 7px 11px; border-radius: 999px; border: 1.5px solid #38bdf8; background: rgba(56,189,248,0.14); color: #7dd3fc; font-family: var(--font-mono); font-size: 11.5px; font-weight: 800; cursor: pointer; }
+    .lifelines { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; align-items: center; }
+    .ll-btn { padding: 6px 10px; border-radius: 999px; border: 1.5px solid #38bdf8; background: rgba(56,189,248,0.14); color: #7dd3fc; font-family: var(--font-mono); font-size: 11px; font-weight: 800; cursor: pointer; }
     .ll-btn:disabled { opacity: 0.3; text-decoration: line-through; cursor: default; }
-    .q-box { background: linear-gradient(180deg, #0f1e45, #09132b); border: 2px solid #38bdf8; border-radius: 14px; padding: 18px; margin-bottom: 14px; text-align: center; }
+    .voice-btn { padding: 6px 10px; border-radius: 999px; border: 1.5px solid #fde047; background: rgba(253,224,71,0.12); color: #fde047; font-family: var(--font-mono); font-size: 11px; font-weight: 800; cursor: pointer; }
+    .timer-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .timer-bar { flex: 1; height: 8px; border-radius: 999px; background: #14223d; overflow: hidden; }
+    .timer-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #38bdf8, #fde047); transition: width 0.25s linear; }
+    .timer-fill.warn { background: #ef4444; }
+    .timer-badge { font-family: var(--font-mono); font-size: 13px; font-weight: 800; color: #7dd3fc; min-width: 98px; text-align: right; }
+    .timer-badge.warn { color: #f87171; }
+    .q-box { background: linear-gradient(180deg, #0f1e45, #09132b); border: 2px solid #38bdf8; border-radius: 14px; padding: 16px; margin-bottom: 12px; text-align: center; }
     .q-num { font-size: 11.5px; color: #7dd3fc; font-weight: 800; margin-bottom: 6px; }
-    .q-text { font-size: 17px; font-weight: 700; line-height: 1.45; }
+    .q-text { font-size: 16.5px; font-weight: 700; line-height: 1.45; }
     .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 540px) { .opts { grid-template-columns: 1fr; } }
-    .opt-btn { text-align: left; padding: 13px 14px; border-radius: 10px; border: 1.5px solid #264880; background: #0c1936; color: #fff; font-family: var(--font-mono); font-size: 13px; font-weight: 700; cursor: pointer; }
+    .opt-btn { text-align: left; padding: 13px 14px; border-radius: 10px; border: 1.5px solid #264880; background: #0c1936; color: #fff; font-family: var(--font-mono); font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.14s; }
     .opt-btn:hover:not(:disabled) { border-color: #38bdf8; background: rgba(56,189,248,0.18); }
-    .opt-btn.correct { background: rgba(34,197,94,0.28); border-color: #22c55e; color: #86efac; }
-    .opt-btn.wrong { background: rgba(239,68,68,0.28); border-color: #ef4444; color: #fecaca; }
+    .opt-btn.locked { background: rgba(245,158,11,0.34); border-color: #fde047; color: #fef08a; }
+    .opt-btn.correct { background: rgba(34,197,94,0.3); border-color: #22c55e; color: #86efac; }
+    .opt-btn.wrong { background: rgba(239,68,68,0.3); border-color: #ef4444; color: #fecaca; }
     .opt-btn.eliminated { opacity: 0.2; pointer-events: none; }
-    .banner { margin: 12px 0; padding: 12px; border-radius: 10px; background: rgba(253,224,71,0.12); border: 1px solid #fde047; font-family: var(--font-mono); font-size: 12.5px; color: #fef08a; display: none; }
+    .banner { margin: 10px 0; padding: 11px; border-radius: 10px; background: rgba(253,224,71,0.12); border: 1px solid #fde047; font-family: var(--font-mono); font-size: 12.5px; color: #fef08a; display: none; }
+    .ovation-banner { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: rgba(253,224,71,0.16); border: 1.5px solid #fde047; font-family: var(--font-mono); font-size: 12.5px; font-weight: 800; color: #fde047; text-align: center; display: none; }
+    .aud-box { margin: 10px 0; padding: 14px; border-radius: 12px; background: linear-gradient(180deg, #0b1833, #071022); border: 2px solid #38bdf8; box-shadow: 0 0 24px rgba(56,189,248,0.18); display: none; text-align: center; }
+    .aud-title { font-family: var(--font-mono); font-size: 12px; font-weight: 800; color: #fde047; margin-bottom: 10px; letter-spacing: 0.05em; }
+    .aud-live-row { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 14px; font-weight: 800; color: #e2e8f0; margin-bottom: 6px; }
+    .aud-chart-img { display: block; margin: 4px auto 0; max-width: 100%; border-radius: 8px; border: 1px solid #1e3a6e; }
+    .phone-box { margin: 10px 0; padding: 14px; border-radius: 12px; background: linear-gradient(180deg, #0d2229, #08131d); border: 2px solid #34d399; box-shadow: 0 0 24px rgba(52,211,153,0.18); display: none; }
+    .phone-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .phone-avatar { width: 44px; height: 44px; border-radius: 50%; background: #10b981; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+    .phone-avatar.talking { animation: talkPulse 0.45s ease-in-out infinite alternate; box-shadow: 0 0 18px rgba(52,211,153,0.7); }
+    @keyframes talkPulse { from { transform: scale(1); } to { transform: scale(1.1); } }
+    .phone-bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 14px; margin-left: 8px; }
+    .phone-bars span { width: 3px; background: #34d399; border-radius: 2px; animation: eqBar 0.4s ease-in-out infinite alternate; }
+    .phone-bars span:nth-child(2) { animation-delay: 0.12s; }
+    .phone-bars span:nth-child(3) { animation-delay: 0.24s; }
+    @keyframes eqBar { from { height: 4px; } to { height: 14px; } }
+    .phone-text { font-family: var(--font-mono); font-size: 13px; color: #d1fae5; line-height: 1.5; }
+    .cheque-box { margin: 14px 0; padding: 16px; border-radius: 14px; background: linear-gradient(135deg, #0d1f4d, #09152c); border: 2px solid #38bdf8; box-shadow: 0 0 32px rgba(56,189,248,0.22); display: none; text-align: center; }
+    .cheque-svg { display: block; margin: 6px auto 0; max-width: 100%; border-radius: 10px; border: 1px solid rgba(56,189,248,0.45); }
+    @keyframes cheerJump { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+    .aud-person.standing { animation: cheerJump 0.45s ease-in-out infinite; }
   </style>
 </head>
-<body>
-  <div class="wrap" style="max-width:960px">
+<body class="light-normal">
+  <div class="wrap" style="max-width:1000px">
     <div class="panel">
+      <!-- MILLIONAIRE STUDIO STAGE, HOST & HOT SEAT -->
+      <div class="studio-stage" id="studio-stage">
+        <div class="spotlight s1"></div>
+        <div class="spotlight s2"></div>
+        <svg class="stage-svg" viewBox="0 0 760 175" xmlns="http://www.w3.org/2000/svg" aria-label="Millionaire Studio Stage and Hot Seat">
+          <defs>
+            <radialGradient id="milLogoG" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="65%" stop-color="#1d4ed8" />
+              <stop offset="100%" stop-color="#0f172a" />
+            </radialGradient>
+            <linearGradient id="mFloorG" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1d4ed8" stop-opacity="0.52" />
+              <stop offset="100%" stop-color="#070e24" stop-opacity="0.95" />
+            </linearGradient>
+          </defs>
+          <ellipse cx="380" cy="148" rx="330" ry="26" fill="url(#mFloorG)" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.48" />
+          <ellipse cx="380" cy="148" rx="215" ry="15" fill="none" stroke="#fde047" stroke-width="1.5" stroke-opacity="0.4" />
+          <circle cx="380" cy="64" r="46" fill="url(#milLogoG)" stroke="#fde047" stroke-width="3" />
+          <circle cx="380" cy="64" r="37" fill="none" stroke="#bae6fd" stroke-width="1.5" stroke-dasharray="4 3" />
+          <text x="380" y="60" text-anchor="middle" fill="#fde047" font-size="11" font-weight="900" font-family="Silkscreen, monospace">MILLIONAIRE</text>
+          <text x="380" y="77" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">$1,000,000</text>
+
+          <!-- LEFT: Classic Millionaire Host (Regis-inspired host in dark suit & monochrome tie) -->
+          <g transform="translate(155, 18)">
+            <rect x="8" y="64" width="64" height="58" rx="14" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+            <rect x="35" y="122" width="10" height="16" fill="#64748b" />
+            <ellipse cx="40" cy="140" rx="24" ry="5" fill="#475569" />
+            <path d="M16 112 C16 84 64 84 64 112 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+            <polygon points="35,88 45,88 43,112 37,112" fill="#38bdf8" />
+            <circle cx="40" cy="64" r="20" fill="#f1c29f" />
+            <path d="M21 59 C21 40 59 40 59 59 C54 48 26 48 21 59 Z" fill="#cbd5e1" />
+            <circle cx="33" cy="63" r="2" fill="#0f172a" />
+            <circle cx="47" cy="63" r="2" fill="#0f172a" />
+            <path d="M33 72 Q40 77 47 72" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" />
+            <text x="40" y="156" text-anchor="middle" fill="#7dd3fc" font-size="10.5" font-weight="800" font-family="JetBrains Mono, monospace">HOST · STUDIO</text>
+          </g>
+
+          <!-- Twin Monitors -->
+          <g transform="translate(310, 108)">
+            <polygon points="0,34 18,14 50,14 58,34" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
+            <polygon points="82,34 90,14 122,14 140,34" fill="#0f172a" stroke="#fde047" stroke-width="2" />
+            <rect x="58" y="28" width="24" height="8" fill="#1e293b" />
+          </g>
+
+          <!-- RIGHT: THE HOT SEAT (YOU!) -->
+          <g transform="translate(525, 18)">
+            <rect x="8" y="64" width="64" height="58" rx="14" fill="#1f172a" stroke="#fde047" stroke-width="2.5" />
+            <rect x="35" y="122" width="10" height="16" fill="#f59e0b" />
+            <ellipse cx="40" cy="140" rx="24" ry="5" fill="#b45309" />
+            <path d="M18 112 C18 85 62 85 62 112 Z" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5" />
+            <circle cx="40" cy="64" r="19" fill="#fed7aa" />
+            <path d="M22 59 C23 42 57 42 58 59 C52 51 28 51 22 59 Z" fill="#1e293b" />
+            <circle cx="33" cy="63" r="2" fill="#0f172a" />
+            <circle cx="47" cy="63" r="2" fill="#0f172a" />
+            <path d="M34 71 Q40 76 46 71" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" />
+            <text x="40" y="156" text-anchor="middle" fill="#fde047" font-size="10.5" font-weight="800" font-family="JetBrains Mono, monospace">🔥 HOT SEAT · YOU</text>
+          </g>
+
+          <!-- STUDIO AUDIENCE ROW (Stands up & cheers from Q12 onwards!) -->
+          <g id="studio-audience"></g>
+        </svg>
+        <div id="host-speech" class="host-speech">🎙️ "Welcome to Who Wants to Be a Millionaire! Take your seat in the Hot Seat!"</div>
+      </div>
+
       <div class="mil-grid">
         <div>
           <div class="lifelines">
             <button class="ll-btn" id="ll-50">✂️ 50:50</button>
             <button class="ll-btn" id="ll-aud">📊 Ask Audience</button>
             <button class="ll-btn" id="ll-phone">📞 Phone a Friend</button>
-            <button class="ll-btn" id="ll-switch">🔄 Switch Question</button>
+            <button class="ll-btn" id="ll-switch">🔄 Switch</button>
+            <button class="voice-btn" id="btn-voice">🎙️ Host Voice: ON</button>
+            <span class="stat-pill" id="unseen-pill" style="font-size:11px;color:#94a3b8;margin-left:auto">60-Question Bank</span>
+          </div>
+          <div class="timer-row">
+            <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+            <div class="timer-badge" id="timer-badge">⏱️ 30s</div>
           </div>
           <div class="q-box">
-            <div class="q-num mono" id="q-num">QUESTION 1 · $100</div>
+            <div class="q-num mono" id="q-num">QUESTION 1 OF 15 · $100</div>
             <div class="q-text" id="q-text">Loading...</div>
           </div>
           <div id="banner" class="banner"></div>
+          <div id="ovation-banner" class="ovation-banner"></div>
+          <div id="aud-box" class="aud-box"></div>
+          <div id="phone-box" class="phone-box"></div>
+          <div id="cheque-box" class="cheque-box"></div>
           <div class="opts" id="opts"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px;flex-wrap:wrap">
-            <span class="stat-pill" id="safe-pill">🛡️ Milestone: $0</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px;flex-wrap:wrap">
+            <span class="stat-pill" id="safe-pill">🛡️ Safe Haven: $0</span>
             <div style="display:flex;gap:8px">
               <button class="btn btn-ghost" id="btn-walk">💼 Walk Away</button>
-              <button class="btn btn-cyan" id="btn-restart" style="display:none">↻ Play Again</button>
+              <button class="btn btn-cyan" id="btn-restart" style="display:none">↻ New 15-Question Game</button>
             </div>
           </div>
         </div>
@@ -63,27 +200,350 @@
   <script>
     Arcade.mountBar('💵 WHO WANTS TO BE A MILLIONAIRE');
     const PRIZES = ['$100','$200','$300','$500','$1,000','$2,000','$4,000','$8,000','$16,000','$32,000','$64,000','$125,000','$250,000','$500,000','$1,000,000'];
-    const SAFE = new Set([4, 9]);
-    const BANK = [
+    const SAFE = new Set([4, 9]); // $1,000 & $32,000 — NO checkpoint after $32,000!
+
+    // 60-Question Progressive World Trivia Bank (18 Easy, 18 Medium, 14 Hard, 10 Ultra-Hard Million-Dollar)
+    const EASY_BANK = [
       { q: 'How many continents are there on Earth?', o: ['5','6','7','8'], a: 2 },
       { q: 'What is the hardest naturally occurring mineral?', o: ['Quartz','Topaz','Diamond','Emerald'], a: 2 },
       { q: 'Which ocean is the largest on Earth?', o: ['Atlantic','Indian','Arctic','Pacific'], a: 3 },
       { q: 'Who painted the "Mona Lisa"?', o: ['Michelangelo','Leonardo da Vinci','Raphael','Rembrandt'], a: 1 },
       { q: 'What gas do plants primarily absorb from the atmosphere?', o: ['Oxygen','Nitrogen','Carbon Dioxide','Argon'], a: 2 },
+      { q: 'Which planet is closest to the Sun?', o: ['Venus','Mars','Mercury','Earth'], a: 2 },
+      { q: 'How many players from one team are on a soccer field at once?', o: ['9','10','11','12'], a: 2 },
+      { q: 'Which country is famous for the Eiffel Tower?', o: ['Italy','Spain','France','Belgium'], a: 2 },
+      { q: 'What is the largest mammal on Earth?', o: ['African Elephant','Blue Whale','Giraffe','Orca'], a: 1 },
+      { q: 'Which color is created by mixing blue and yellow paint?', o: ['Purple','Orange','Green','Brown'], a: 2 },
+      { q: 'How many degrees are in a right angle?', o: ['45','60','90','180'], a: 2 },
+      { q: 'What is the boiling point of water at sea level in Celsius?', o: ['90°C','100°C','110°C','120°C'], a: 1 },
+      { q: 'Which continent is Egypt primarily located on?', o: ['Asia','Europe','Africa','South America'], a: 2 },
+      { q: 'Who wrote the play "Romeo and Juliet"?', o: ['Charles Dickens','William Shakespeare','Mark Twain','Jane Austen'], a: 1 },
+      { q: 'What is the chemical symbol for Gold?', o: ['Gd','Go','Au','Ag'], a: 2 },
+      { q: 'Which instrument has 88 keys on a standard modern version?', o: ['Harpsichord','Accordion','Piano','Organ'], a: 2 },
+      { q: 'How many sides does a hexagon have?', o: ['5','6','7','8'], a: 1 },
+      { q: 'Which country invented sushi?', o: ['China','Korea','Japan','Thailand'], a: 2 }
+    ];
+
+    const MED_BANK = [
       { q: 'Which country gifted the Statue of Liberty to the United States?', o: ['United Kingdom','Spain','France','Italy'], a: 2 },
       { q: 'What is the smallest country in the world by land area?', o: ['Monaco','San Marino','Vatican City','Liechtenstein'], a: 2 },
       { q: 'Which element has the atomic number 79?', o: ['Silver','Gold','Platinum','Mercury'], a: 1 },
       { q: 'In Greek mythology, who was the goddess of wisdom?', o: ['Hera','Artemis','Athena','Aphrodite'], a: 2 },
       { q: 'Which scientist formulated the three laws of motion?', o: ['Albert Einstein','Galileo Galilei','Isaac Newton','Nikola Tesla'], a: 2 },
+      { q: 'Which African country is completely surrounded by South Africa?', o: ['Eswatini','Lesotho','Botswana','Namibia'], a: 1 },
+      { q: 'What is the longest river in South America?', o: ['Orinoco','Parana','Amazon','Sao Francisco'], a: 2 },
+      { q: 'Which city hosted the 2024 Summer Olympic Games?', o: ['Tokyo','London','Paris','Los Angeles'], a: 2 },
+      { q: 'Who was the first person to walk on the Moon in 1969?', o: ['Buzz Aldrin','Neil Armstrong','Michael Collins','Yuri Gagarin'], a: 1 },
+      { q: 'Which country has the most natural lakes in the world?', o: ['Russia','Finland','Canada','United States'], a: 2 },
+      { q: 'What is the capital city of Switzerland?', o: ['Zurich','Geneva','Bern','Basel'], a: 2 },
+      { q: 'Which vitamin is primarily produced when human skin is exposed to sunlight?', o: ['Vitamin A','Vitamin C','Vitamin D','Vitamin K'], a: 2 },
+      { q: 'In which city was the Titanic built?', o: ['Liverpool','Southampton','Belfast','Glasgow'], a: 2 },
+      { q: 'Which planet in our solar system rotates on its side at a ~98° tilt?', o: ['Neptune','Saturn','Uranus','Venus'], a: 2 },
+      { q: 'Who composed the "Four Seasons" violin concertos?', o: ['Bach','Mozart','Antonio Vivaldi','Handel'], a: 2 },
+      { q: 'Which bone is the longest bone in the human body?', o: ['Tibia','Humerus','Femur','Fibula'], a: 2 },
+      { q: 'What is the currency of Japan?', o: ['Won','Yuan','Yen','Baht'], a: 2 },
+      { q: 'Which desert covers much of northern China and southern Mongolia?', o: ['Atacama','Gobi','Kalahari','Mojave'], a: 1 }
+    ];
+
+    const HARD_BANK = [
       { q: 'What is the only letter that does NOT appear in any US state name?', o: ['X','Z','Q','J'], a: 2 },
-      { q: 'Which composer wrote the "Moonlight Sonata"?', o: ['Mozart','Beethoven','Chopin','Bach'], a: 1 },
       { q: 'In what year did the Berlin Wall fall?', o: ['1987','1989','1991','1993'], a: 1 },
       { q: 'Which strait separates Europe from Africa at its narrowest point?', o: ['Bosphorus','Strait of Hormuz','Strait of Gibraltar','Strait of Malacca'], a: 2 },
-      { q: 'Which mathematician proved Fermat’s Last Theorem in 1994?', o: ['Terence Tao','Andrew Wiles','Grigori Perelman','John Nash'], a: 1 }
+      { q: 'Which author wrote the dystopian novel "Brave New World"?', o: ['George Orwell','Aldous Huxley','Ray Bradbury','H. G. Wells'], a: 1 },
+      { q: 'Which chemical element is liquid at standard room temperature besides mercury?', o: ['Gallium','Cesium','Bromine','Francium'], a: 2 },
+      { q: 'Who was the first woman to win two Nobel Prizes in two different sciences?', o: ['Rosalind Franklin','Marie Curie','Dorothy Hodgkin','Ada Yonath'], a: 1 },
+      { q: 'Which ancient wonder was located in the city of Alexandria, Egypt?', o: ['Colossus','Hanging Gardens','Lighthouse of Alexandria','Temple of Artemis'], a: 2 },
+      { q: 'Which mountain range separates Europe from Asia?', o: ['Alps','Carpathians','Ural Mountains','Pyrenees'], a: 2 },
+      { q: 'What is the deepest known point in Earth’s oceans?', o: ['Tonga Trench','Java Trench','Challenger Deep','Puerto Rico Trench'], a: 2 },
+      { q: 'Which empire was ruled by Mansa Musa in the 14th century?', o: ['Songhai Empire','Ghana Empire','Mali Empire','Benin Empire'], a: 2 },
+      { q: 'In physics, what unit is used to measure electrical capacitance?', o: ['Henry','Tesla','Farad','Weber'], a: 2 },
+      { q: 'Which country’s flag is the only national flag that is NOT rectangular?', o: ['Bhutan','Switzerland','Nepal','Vatican City'], a: 2 },
+      { q: 'Who directed the 1954 Japanese masterpiece "Seven Samurai"?', o: ['Yasujiro Ozu','Akira Kurosawa','Hayao Miyazaki','Kenji Mizoguchi'], a: 1 },
+      { q: 'Which European city is home to the Prado Museum?', o: ['Lisbon','Barcelona','Madrid','Florence'], a: 2 }
     ];
-    const BACKUP = { q: 'Which African country is completely surrounded by South Africa?', o: ['Eswatini','Lesotho','Botswana','Namibia'], a: 1 };
 
-    let idx = 0, locked = false, used = {}, curQ = BANK[0];
+    // ULTRA-HARD MILLION-DOLLAR QUESTIONS (Q14: $500,000, Q15: $1,000,000)
+    const JACKPOT_BANK = [
+      { q: 'Which mathematician proved Fermat’s Last Theorem in 1994 after 358 years?', o: ['Terence Tao','Andrew Wiles','Grigori Perelman','John Nash'], a: 1 },
+      { q: 'Which treaty of 1648 ended the Thirty Years’ War in Europe?', o: ['Treaty of Utrecht','Peace of Westphalia','Treaty of Tordesillas','Treaty of Versailles'], a: 1 },
+      { q: 'What is the only planet in our solar system whose density is lower than liquid water?', o: ['Jupiter','Uranus','Saturn','Neptune'], a: 2 },
+      { q: 'Which 19th-century mathematician wrote the first published algorithm intended for Charles Babbage’s Analytical Engine?', o: ['Sophie Germain','Ada Lovelace','Emmy Noether','Mary Somerville'], a: 1 },
+      { q: 'Which sea on Earth has NO land boundaries at all?', o: ['Red Sea','Caspian Sea','Sargasso Sea','Adriatic Sea'], a: 2 },
+      { q: 'In 1928, which Scottish bacteriologist accidentally discovered penicillin?', o: ['Louis Pasteur','Robert Koch','Alexander Fleming','Joseph Lister'], a: 2 },
+      { q: 'Which country was formerly known as Abyssinia?', o: ['Sudan','Eritrea','Ethiopia','Somalia'], a: 2 },
+      { q: 'What is the name of the point in a planet’s orbit when it is farthest from the Sun?', o: ['Perihelion','Aphelion','Apogee','Syzygy'], a: 1 },
+      { q: 'Which Russian composer left his Symphony No. 10 unfinished? Actually — which composer wrote the "Enigma Variations"?', o: ['Ralph Vaughan Williams','Edward Elgar','Gustav Holst','Benjamin Britten'], a: 1 },
+      { q: 'Which 1905 Einstein paper introduced the equation E = mc²?', o: ['Photoelectric Effect','Brownian Motion','Does the Inertia of a Body Depend Upon Its Energy Content?','General Theory of Relativity'], a: 2 }
+    ];
+
+    let gameQs = [], idx = 0, locked = false, used = {}, curQ = null;
+    let timerId = null, timeLeft = 0, maxTime = 30, timerPaused = false, audInterval = null, phoneTimers = [];
+    let voiceOn = localStorage.getItem('mil_voice') !== '0';
+    const SEEN_KEY = 'mil_seen_v2';
+
+    function sfxSuspense() {
+      Arcade.beep(110, 0.28, 'sine', 0.14);
+      setTimeout(() => Arcade.beep(155, 0.25, 'triangle', 0.1), 160);
+    }
+    function sfxLock() {
+      Arcade.beep(220, 0.16, 'triangle', 0.13);
+      setTimeout(() => Arcade.beep(277, 0.18, 'triangle', 0.13), 180);
+      setTimeout(() => Arcade.beep(330, 0.26, 'sine', 0.15), 360);
+    }
+    function sfxFanfare() {
+      [262, 330, 392, 523, 659, 784].forEach((f, i) => setTimeout(() => Arcade.beep(f, 0.22, 'triangle', 0.14), i * 95));
+    }
+
+    function sfxApplause(level) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx || localStorage.getItem('ba_muted') === '1') return;
+        const ac = new AudioCtx();
+        const dur = 1.4 + level * 0.45;
+        const claps = 14 + level * 12;
+        for (let i = 0; i < claps; i++) {
+          const t = ac.currentTime + Math.random() * dur;
+          const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.045), ac.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.exp(-j / (d.length * 0.35));
+          const src = ac.createBufferSource(); src.buffer = buf;
+          const flt = ac.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 950 + Math.random() * 1400;
+          const g = ac.createGain(); g.gain.value = Math.min(0.22, 0.06 + level * 0.025);
+          src.connect(flt); flt.connect(g); g.connect(ac.destination);
+          src.start(t);
+        }
+        const cBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
+        const cd = cBuf.getChannelData(0);
+        for (let j = 0; j < cd.length; j++) cd[j] = (Math.random() * 2 - 1) * 0.5;
+        const cSrc = ac.createBufferSource(); cSrc.buffer = cBuf;
+        const cFlt = ac.createBiquadFilter(); cFlt.type = 'bandpass'; cFlt.frequency.value = 620 + level * 90; cFlt.Q.value = 1.4;
+        const cGain = ac.createGain();
+        cGain.gain.setValueAtTime(0.001, ac.currentTime);
+        cGain.gain.linearRampToValueAtTime(0.04 + level * 0.022, ac.currentTime + 0.35);
+        cGain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+        cSrc.connect(cFlt); cFlt.connect(cGain); cGain.connect(ac.destination);
+        cSrc.start();
+        setTimeout(() => ac.close(), (dur + 0.4) * 1000);
+      } catch (_) {}
+    }
+
+    function speakHost(text) {
+      document.getElementById('host-speech').textContent = `🎙️ "${text}"`;
+      if (!voiceOn || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const voices = window.speechSynthesis.getVoices();
+        const pref = voices.find(v => /en-US/i.test(v.lang) && /male|david|guy|google/i.test(v.name))
+          || voices.find(v => /en-US/i.test(v.lang))
+          || voices[0];
+        if (pref) u.voice = pref;
+        u.pitch = 0.85; u.rate = 0.96; u.volume = 0.95;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+
+    function setStudioMood(mood) {
+      const stage = document.getElementById('studio-stage');
+      stage.classList.remove('flash-win', 'flash-wrong', 'flash-lock');
+      document.body.className = idx >= 13 ? 'light-mil' : 'light-normal';
+      if (mood === 'win') { stage.classList.add('flash-win'); document.body.className = 'light-win'; }
+      else if (mood === 'wrong') { stage.classList.add('flash-wrong'); document.body.className = 'light-wrong'; }
+      else if (mood === 'lock') { stage.classList.add('flash-lock'); }
+    }
+
+    function renderStudioAudience(standingCount = 0) {
+      const g = document.getElementById('studio-audience');
+      if (!g) return;
+      const xs = [26, 52, 78, 104, 130, 260, 498, 628, 654, 680, 706, 732];
+      const order = [5, 6, 4, 7, 3, 8, 2, 9, 1, 10, 0, 11];
+      const standingSet = new Set(order.slice(0, standingCount));
+      g.innerHTML = xs.map((x, i) => {
+        const up = standingSet.has(i);
+        const y = up ? 124 : 136;
+        const col = up ? '#fde047' : '#334155';
+        const head = up ? '#fef08a' : '#475569';
+        const arms = up ? `<line x1="${x-8}" y1="${y+4}" x2="${x-12}" y2="${y-6}" stroke="#fde047" stroke-width="2" stroke-linecap="round"/><line x1="${x+8}" y1="${y+4}" x2="${x+12}" y2="${y-6}" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>` : '';
+        return `<g class="aud-person${up ? ' standing' : ''}" style="animation-delay:${(i % 4) * 0.08}s">
+          <circle cx="${x}" cy="${y - 4}" r="5.5" fill="${head}" />
+          <path d="M${x-7} ${y+14} C${x-7} ${y+3} ${x+7} ${y+3} ${x+7} ${y+14} Z" fill="${col}" />
+          ${arms}
+        </g>`;
+      }).join('');
+    }
+
+    function buildPayoutSvg(typedAmount, sent) {
+      const statusTxt = sent ? '✅ OFFICIAL PRIZE CHECK SIGNED & DELIVERED!' : '⌨️ ENTERING PRIZE AMOUNT ON STUDIO TABLET...';
+      const statusCol = sent ? '#34d399' : '#fde047';
+      const arrowCol = sent ? '#34d399' : '#38bdf8';
+      return `<svg class="cheque-svg" viewBox="0 0 640 205" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="mChBg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0d1e4d"/>
+            <stop offset="100%" stop-color="#08132b"/>
+          </linearGradient>
+        </defs>
+        <rect width="640" height="205" fill="url(#mChBg)" />
+        <g transform="translate(26, 18)">
+          <circle cx="56" cy="46" r="22" fill="#f1c29f" />
+          <path d="M35 42 C35 20 77 20 77 42 C72 31 40 31 35 42 Z" fill="#cbd5e1" />
+          <circle cx="48" cy="46" r="2" fill="#0f172a" />
+          <circle cx="64" cy="46" r="2" fill="#0f172a" />
+          <path d="M48 56 Q56 61 64 56" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" />
+          <path d="M22 118 C22 76 90 76 90 118 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+          <polygon points="50,78 62,78 60,108 52,108" fill="#38bdf8" />
+          <rect x="64" y="80" width="112" height="72" rx="8" fill="#0f172a" stroke="#fde047" stroke-width="2.5" />
+          <rect x="70" y="86" width="100" height="58" rx="4" fill="#071226" />
+          <text x="120" y="102" text-anchor="middle" fill="#7dd3fc" font-size="8" font-weight="800" font-family="JetBrains Mono, monospace">MILLIONAIRE PAY</text>
+          <text x="120" y="122" text-anchor="middle" fill="#fde047" font-size="13" font-weight="800" font-family="JetBrains Mono, monospace">${typedAmount || '$'}</text>
+          <rect x="92" y="129" width="56" height="12" rx="4" fill="${sent ? '#16a34a' : '#0284c7'}" />
+          <text x="120" y="138" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800" font-family="JetBrains Mono, monospace">${sent ? 'SENT ✓' : 'SENDING...'}</text>
+          <text x="56" y="168" text-anchor="middle" fill="#7dd3fc" font-size="10" font-weight="800" font-family="JetBrains Mono, monospace">MILLIONAIRE HOST</text>
+        </g>
+        <g transform="translate(216, 94)">
+          <line x1="0" y1="12" x2="64" y2="12" stroke="${arrowCol}" stroke-width="3" stroke-dasharray="6 4" />
+          <polygon points="62,4 78,12 62,20" fill="${arrowCol}" />
+          <text x="38" y="34" text-anchor="middle" fill="${arrowCol}" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">${sent ? 'DELIVERED' : 'TYPING...'}</text>
+        </g>
+        <g transform="translate(308, 28)">
+          <rect width="308" height="146" rx="12" fill="#0c1a38" stroke="#38bdf8" stroke-width="2.5" />
+          <rect x="10" y="10" width="288" height="24" rx="5" fill="rgba(56,189,248,0.16)" />
+          <text x="154" y="26" text-anchor="middle" fill="#fde047" font-size="11" font-weight="800" font-family="Silkscreen, monospace">OFFICIAL MILLIONAIRE CHECK</text>
+          <text x="20" y="58" fill="#94a3b8" font-size="10" font-weight="700" font-family="JetBrains Mono, monospace">PAY TO:</text>
+          <text x="80" y="58" fill="#ffffff" font-size="12" font-weight="800" font-family="JetBrains Mono, monospace">HOT SEAT WINNER (YOU)</text>
+          <text x="20" y="84" fill="#94a3b8" font-size="10" font-weight="700" font-family="JetBrains Mono, monospace">AMOUNT:</text>
+          <text x="154" y="114" text-anchor="middle" fill="#fde047" font-size="26" font-weight="900" font-family="JetBrains Mono, monospace">${typedAmount || '$0'}</text>
+          <text x="154" y="135" text-anchor="middle" fill="${statusCol}" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">${statusTxt}</text>
+        </g>
+      </svg>`;
+    }
+
+    function showPrizeTransfer(amountStr) {
+      const box = document.getElementById('cheque-box');
+      if (!box) return;
+      box.style.display = 'block';
+      const chars = amountStr.split('');
+      let ci = 0;
+      const typeNext = () => {
+        ci++;
+        const partial = chars.slice(0, ci).join('');
+        box.innerHTML = `<div class="mono" style="font-size:12px;font-weight:800;color:#7dd3fc;margin-bottom:6px">📱 ENTERING YOUR WINNINGS ON THE STUDIO TABLET...</div>` + buildPayoutSvg(partial, false);
+        Arcade.beep(660 + (ci % 4) * 55, 0.04, 'square', 0.06);
+        if (ci < chars.length) {
+          phoneTimers.push(setTimeout(typeNext, 160));
+        } else {
+          phoneTimers.push(setTimeout(() => {
+            box.innerHTML = `<div class="mono" style="font-size:12.5px;font-weight:800;color:#34d399;margin-bottom:6px">🎉 OFFICIAL MILLIONAIRE CHECK SENT — ${amountStr}!</div>` + buildPayoutSvg(amountStr, true);
+            sfxFanfare();
+            const spoken = amountStr === '$0'
+              ? 'Tough break tonight! Come back and try the Hot Seat again soon!'
+              : `Congratulations! You are walking away with ${amountStr}! I am signing and sending your official Millionaire check right now!`;
+            speakHost(spoken);
+          }, 420));
+        }
+      };
+      typeNext();
+    }
+
+    function shuffleOptions(item) {
+      const tagged = item.o.map((text, i) => ({ text, isCorrect: i === item.a }));
+      for (let i = tagged.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
+      }
+      return { q: item.q, o: tagged.map(x => x.text), a: tagged.findIndex(x => x.isCorrect) };
+    }
+
+    function loadSeen() {
+      try {
+        const d = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}');
+        return { e: d.e||[], m: d.m||[], h: d.h||[], j: d.j||[] };
+      } catch (_) { return { e:[], m:[], h:[], j:[] }; }
+    }
+    function saveSeen(seen) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (_) {} }
+
+    function drawNoRepeat(bank, seenList, count) {
+      let pool = bank.map((_, i) => i).filter(i => !seenList.includes(i)).sort(() => Math.random() - 0.5);
+      const chosen = [];
+      while (chosen.length < count && pool.length) { const i = pool.pop(); chosen.push(i); seenList.push(i); }
+      if (chosen.length < count) {
+        seenList.length = 0;
+        let fresh = bank.map((_, i) => i).filter(i => !chosen.includes(i)).sort(() => Math.random() - 0.5);
+        while (chosen.length < count && fresh.length) { const i = fresh.pop(); chosen.push(i); seenList.push(i); }
+      }
+      return chosen.map(i => shuffleOptions(bank[i]));
+    }
+
+    function updateUnseenPill() {
+      const s = loadSeen();
+      const total = new Set([...s.e.map(x=>'e'+x), ...s.m.map(x=>'m'+x), ...s.h.map(x=>'h'+x), ...s.j.map(x=>'j'+x)]).size;
+      const el = document.getElementById('unseen-pill');
+      if (el) el.textContent = `Fresh Qs Left: ${Math.max(0, 60 - total)}/60`;
+    }
+
+    function pickSession() {
+      const seen = loadSeen();
+      const qs = [
+        ...drawNoRepeat(EASY_BANK, seen.e, 5),     // Q1-5: Easy (30s)
+        ...drawNoRepeat(MED_BANK, seen.m, 5),      // Q6-10: Medium (60s)
+        ...drawNoRepeat(HARD_BANK, seen.h, 3),     // Q11-13: Hard (No Timer)
+        ...drawNoRepeat(JACKPOT_BANK, seen.j, 2)   // Q14-15: $500K & $1,000,000 (No Timer)
+      ];
+      saveSeen(seen);
+      updateUnseenPill();
+      return qs;
+    }
+
+    function stopTimer() {
+      if (timerId) { clearInterval(timerId); timerId = null; }
+      if (audInterval) { clearInterval(audInterval); audInterval = null; }
+      phoneTimers.forEach(t => clearTimeout(t));
+      phoneTimers = [];
+      timerPaused = false;
+    }
+
+    function setTimerPaused(paused) {
+      timerPaused = paused;
+      const badge = document.getElementById('timer-badge');
+      if (!badge || idx >= 10) return;
+      badge.textContent = paused ? `⏸️ ${timeLeft}s` : `⏱️ ${timeLeft}s`;
+    }
+
+    function startQuestionTimer() {
+      stopTimer();
+      const fill = document.getElementById('timer-fill');
+      const badge = document.getElementById('timer-badge');
+      fill.classList.remove('warn'); badge.classList.remove('warn');
+
+      if (idx >= 10) {
+        fill.style.width = '100%';
+        badge.textContent = '∞ NO TIMER';
+        return;
+      }
+      maxTime = idx < 5 ? 30 : 60;
+      timeLeft = maxTime;
+      fill.style.width = '100%';
+      badge.textContent = `⏱️ ${timeLeft}s`;
+
+      timerId = setInterval(() => {
+        if (locked) { stopTimer(); return; }
+        if (timerPaused) return;
+        timeLeft--;
+        fill.style.width = `${Math.max(0, (timeLeft / maxTime) * 100)}%`;
+        badge.textContent = `⏱️ ${timeLeft}s`;
+        if (timeLeft <= 10 && timeLeft > 0) {
+          fill.classList.add('warn'); badge.classList.add('warn');
+          Arcade.beep(95, 0.08, 'sine', 0.16);
+        }
+        if (timeLeft <= 0) {
+          stopTimer(); locked = true;
+          document.querySelector(`.opt-btn[data-i="${curQ.a}"]`)?.classList.add('correct');
+          setStudioMood('wrong');
+          Arcade.sfxLose();
+          end(`⏱️ TIME'S UP! The correct answer was ${curQ.o[curQ.a]}. You leave with ${safeVal()}.`, safeVal());
+        }
+      }, 1000);
+    }
 
     function safeVal() { return idx > 9 ? PRIZES[9] : (idx > 4 ? PRIZES[4] : '$0'); }
     function showBanner(m) { const b = document.getElementById('banner'); b.textContent = m; b.style.display = 'block'; }
@@ -96,36 +556,80 @@
     }
 
     function loadQ(override) {
-      locked = false; curQ = override || BANK[idx];
-      document.getElementById('q-num').textContent = `QUESTION ${idx + 1} OF 15 · FOR ${PRIZES[idx]}`;
+      locked = false; curQ = override || gameQs[idx];
+      setStudioMood('normal');
+      sfxSuspense();
+      const tierLabel = idx < 5 ? 'EASY' : (idx < 10 ? 'MEDIUM' : (idx < 13 ? 'HARD' : '🔥 MILLION-DOLLAR TIER'));
+      document.getElementById('q-num').textContent = `QUESTION ${idx + 1} OF 15 · ${PRIZES[idx]} · ${tierLabel}`;
       document.getElementById('q-text').textContent = curQ.q;
-      document.getElementById('safe-pill').textContent = `🛡️ Milestone: ${safeVal()}`;
+      document.getElementById('safe-pill').textContent = `🛡️ Safe Haven: ${safeVal()}`;
       document.getElementById('banner').style.display = 'none';
+      document.getElementById('ovation-banner').style.display = 'none';
+      const aud = document.getElementById('aud-box'); aud.style.display = 'none'; aud.innerHTML = '';
+      const ph = document.getElementById('phone-box'); ph.style.display = 'none'; ph.innerHTML = '';
+      const chq = document.getElementById('cheque-box'); chq.style.display = 'none'; chq.innerHTML = '';
+      renderStudioAudience(0);
       const L = ['A','B','C','D'];
       const opts = document.getElementById('opts');
       opts.innerHTML = curQ.o.map((t, i) => `<button class="opt-btn" data-i="${i}"><span style="color:#7dd3fc">${L[i]}:</span> ${t}</button>`).join('');
       opts.querySelectorAll('.opt-btn').forEach(b => b.addEventListener('click', () => pick(Number(b.dataset.i), b)));
       renderLadder();
+      startQuestionTimer();
+      speakHost(`Question ${idx + 1} for ${PRIZES[idx]}. ${curQ.q}`);
     }
 
     function pick(i, btn) {
       if (locked) return;
+      const L = ['A','B','C','D'];
       locked = true;
-      if (i === curQ.a) {
-        btn.classList.add('correct'); Arcade.sfxWin();
-        Arcade.saveBest('millionaire', idx + 1, PRIZES[idx]);
-        if (idx === 14) end(`🎉 MILLIONAIRE!! You won ${PRIZES[14]}!!`);
-        else setTimeout(() => { idx++; loadQ(); }, 1050);
-      } else {
-        btn.classList.add('wrong');
-        document.querySelector(`.opt-btn[data-i="${curQ.a}"]`)?.classList.add('correct');
-        Arcade.sfxLose();
-        end(`Incorrect! The answer was ${curQ.o[curQ.a]}. You leave with ${safeVal()}.`);
-      }
+      setTimerPaused(true);
+      btn.classList.add('locked');
+      setStudioMood('lock');
+      sfxLock();
+      document.getElementById('host-speech').textContent = `🎙️ "Final answer ${L[i]}... Let's see if you're right!"`;
+
+      setTimeout(() => {
+        btn.classList.remove('locked');
+        stopTimer();
+        if (i === curQ.a) {
+          btn.classList.add('correct');
+          setStudioMood('win');
+          if (idx >= 13 || SAFE.has(idx)) sfxFanfare(); else Arcade.sfxWin();
+          Arcade.saveBest('millionaire', idx + 1, PRIZES[idx]);
+
+          // Escalating Standing Ovation from Q12 ($125,000) -> Q15 ($1,000,000)!
+          if (idx >= 11) {
+            const ovLevel = idx - 10; // 1 (Q12) to 4 (Q15 $1M)
+            const standing = [5, 7, 10, 12][Math.min(3, ovLevel - 1)];
+            renderStudioAudience(standing);
+            sfxApplause(ovLevel + 1);
+            const ov = document.getElementById('ovation-banner');
+            ov.textContent = standing === 12
+              ? '👏🙌 FULL STUDIO STANDING OVATION! YOU ARE A MILLIONAIRE!! 🎉'
+              : `👏🙌 ${standing} AUDIENCE MEMBERS STAND UP CLAPPING & CHEERING FOR ${PRIZES[idx]}!!`;
+            ov.style.display = 'block';
+          }
+
+          if (idx === 14) {
+            end(`🎉 MILLIONAIRE!! You conquered all 15 questions and won ${PRIZES[14]}!!`, PRIZES[14]);
+          } else {
+            speakHost(`That is the right answer! You have won ${PRIZES[idx]}!`);
+            setTimeout(() => { idx++; loadQ(); }, idx >= 11 ? 2200 : 1500);
+          }
+        } else {
+          btn.classList.add('wrong');
+          document.querySelector(`.opt-btn[data-i="${curQ.a}"]`)?.classList.add('correct');
+          setStudioMood('wrong');
+          Arcade.sfxLose();
+          end(`Incorrect! The right answer was ${L[curQ.a]}: ${curQ.o[curQ.a]}. You leave with ${safeVal()}.`, safeVal());
+        }
+      }, 650);
     }
 
-    function end(m) {
-      locked = true; showBanner(m);
+    function end(m, wonAmount = '$0') {
+      locked = true; stopTimer();
+      showBanner(m);
+      showPrizeTransfer(wonAmount);
       document.getElementById('btn-restart').style.display = 'inline-block';
       document.getElementById('btn-walk').style.display = 'none';
     }
@@ -135,36 +639,214 @@
       [0,1,2,3].filter(x => x !== curQ.a).sort(() => Math.random()-0.5).slice(0,2)
         .forEach(w => document.querySelector(`.opt-btn[data-i="${w}"]`)?.classList.add('eliminated'));
       Arcade.sfxHit();
+      speakHost('Computer, please take away two wrong answers.');
     };
+
+    function renderAudienceBarChartSvg(pcts, visible) {
+      const L = ['A','B','C','D'];
+      const maxPct = Math.max(...pcts, 1);
+      const W = 380, H = 185, baseY = 148, maxBarH = 104;
+      let bars = '';
+      for (let i = 0; i < 4; i++) {
+        const x = 36 + i * 86;
+        const p = pcts[i] || 0;
+        const bh = Math.max(4, Math.round((p / 100) * maxBarH));
+        const y = baseY - bh;
+        const isTop = p === maxPct && p > 0;
+        const isElim = !visible.includes(i);
+        const fill = isElim ? '#1e293b' : (isTop ? '#fde047' : '#38bdf8');
+        const txtCol = isElim ? '#475569' : (isTop ? '#fde047' : '#e2e8f0');
+        bars += `
+          <rect x="${x}" y="${y}" width="48" height="${bh}" rx="6" fill="${fill}" />
+          <text x="${x + 24}" y="${y - 8}" text-anchor="middle" fill="${txtCol}" font-size="14" font-weight="800" font-family="JetBrains Mono, monospace">${p}%</text>
+          <text x="${x + 24}" y="${baseY + 24}" text-anchor="middle" fill="${isElim ? '#475569' : '#ffffff'}" font-size="15" font-weight="800" font-family="JetBrains Mono, monospace">${L[i]}</text>
+        `;
+      }
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+        <rect width="${W}" height="${H}" fill="#081226" />
+        <line x1="20" y1="${baseY}" x2="${W - 20}" y2="${baseY}" stroke="#264268" stroke-width="2" />
+        <line x1="20" y1="${baseY - 52}" x2="${W - 20}" y2="${baseY - 52}" stroke="rgba(56,189,248,0.16)" stroke-dasharray="4 4" />
+        <line x1="20" y1="${baseY - 104}" x2="${W - 20}" y2="${baseY - 104}" stroke="rgba(56,189,248,0.16)" stroke-dasharray="4 4" />
+        ${bars}
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
     document.getElementById('ll-aud').onclick = function() {
       if (locked || used.a) return; used.a = true; this.disabled = true;
-      const pcts = [0,0,0,0]; pcts[curQ.a] = 58 + Math.floor(Math.random()*22);
-      let rem = 100 - pcts[curQ.a];
-      [0,1,2,3].filter(x => x !== curQ.a).forEach((w,k) => { const v = k===2?rem:Math.floor(Math.random()*(rem+1)); pcts[w]=v; rem-=v; });
-      showBanner('📊 Audience: ' + pcts.map((p,k) => `${['A','B','C','D'][k]} ${p}%`).join(' | '));
-      Arcade.sfxHit();
+      const a = curQ.a;
+      const visible = [0,1,2,3].filter(i => !document.querySelector(`.opt-btn[data-i="${i}"]`)?.classList.contains('eliminated'));
+      const baseMin = idx < 5 ? 68 : (idx < 10 ? 52 : (idx < 13 ? 40 : 34));
+      const baseSpan = idx < 5 ? 20 : 18;
+      const finalPcts = [0,0,0,0];
+      const rightPick = Math.random() < (idx < 5 ? 0.95 : (idx < 10 ? 0.85 : 0.72));
+      const fav = rightPick ? a : (visible.filter(x => x !== a)[0] ?? a);
+      finalPcts[fav] = baseMin + Math.floor(Math.random() * baseSpan);
+      let rem = 100 - finalPcts[fav];
+      const others = visible.filter(x => x !== fav);
+      others.forEach((w, k) => {
+        const v = k === others.length - 1 ? rem : Math.floor(Math.random() * (rem + 1));
+        finalPcts[w] = v; rem -= v;
+      });
+
+      const audBox = document.getElementById('aud-box');
+      const L = ['A','B','C','D'];
+      setTimerPaused(true);
+      audBox.style.display = 'block';
+      speakHost('Audience, on your keypads, vote now!');
+      const voteMs = 6000 + Math.floor(Math.random() * 2500);
+      const startT = performance.now();
+
+      const updateLive = () => {
+        const elapsed = performance.now() - startT;
+        const secsLeft = Math.max(1, Math.ceil((voteMs - elapsed) / 1000));
+        const live = [0,0,0,0]; let left = 100;
+        visible.forEach((k, i) => {
+          const v = i === visible.length - 1 ? left : Math.floor(Math.random() * (left + 1));
+          live[k] = v; left -= v;
+        });
+        audBox.innerHTML = `
+          <div class="aud-title">📊 AUDIENCE IS VOTING... (${secsLeft}s)</div>
+          <div class="aud-live-row">${L.map((ch, k) => `<span style="color:${visible.includes(k) ? '#38bdf8' : '#475569'}">${ch}: ${live[k]}%</span>`).join('')}</div>
+        `;
+        Arcade.beep(420 + Math.floor(Math.random() * 180), 0.03, 'triangle', 0.05);
+
+        if (elapsed >= voteMs) {
+          clearInterval(audInterval); audInterval = null;
+          setTimerPaused(false);
+          const imgSrc = renderAudienceBarChartSvg(finalPcts, visible);
+          audBox.innerHTML = `
+            <div class="aud-title">📊 FINAL AUDIENCE POLL RESULTS</div>
+            <img class="aud-chart-img" src="${imgSrc}" alt="Audience Poll Bar Chart" />
+          `;
+          Arcade.sfxWin();
+          const topIdx = finalPcts.indexOf(Math.max(...finalPcts));
+          speakHost(`The audience results are in! Option ${L[topIdx]} has ${finalPcts[topIdx]} percent.`);
+        }
+      };
+      updateLive();
+      audInterval = setInterval(updateLive, 180);
     };
+
     document.getElementById('ll-phone').onclick = function() {
       if (locked || used.p) return; used.p = true; this.disabled = true;
-      showBanner(`📞 Friend: "Pretty confident it's ${['A','B','C','D'][curQ.a]} — ${curQ.o[curQ.a]}!"`);
-      Arcade.sfxHit();
+      const L = ['A','B','C','D'];
+      const visible = [0,1,2,3].filter(i => !document.querySelector(`.opt-btn[data-i="${i}"]`)?.classList.contains('eliminated'));
+      let accChance, minConf, maxConf;
+      if (idx < 5)       { accChance = 0.94; minConf = 86; maxConf = 98; }
+      else if (idx < 10) { accChance = 0.82; minConf = 68; maxConf = 88; }
+      else if (idx < 13) { accChance = 0.68; minConf = 52; maxConf = 76; }
+      else               { accChance = 0.56; minConf = 40; maxConf = 66; }
+
+      const isRight = Math.random() < accChance;
+      const wrongPool = visible.filter(x => x !== curQ.a);
+      const chosen = (isRight || !wrongPool.length) ? curQ.a : wrongPool[Math.floor(Math.random() * wrongPool.length)];
+      const conf = minConf + Math.floor(Math.random() * (maxConf - minConf + 1));
+      const friends = ['Alex', 'Maya', 'Jordan', 'Sam', 'Claire'];
+      const friendName = friends[Math.floor(Math.random() * friends.length)];
+      const fullLine = conf >= 85
+        ? `Hey! I definitely know this one! I'm about ${conf}% sure it's ${L[chosen]}, ${curQ.o[chosen]} — lock it in!`
+        : (conf >= 65
+          ? `Hmm, give me a second... I'm roughly ${conf}% confident it's ${L[chosen]}, ${curQ.o[chosen]}.`
+          : `Ooh, that's a tough Million-Dollar level question! My gut leans toward ${L[chosen]}, ${curQ.o[chosen]}, around ${conf}% sure.`);
+
+      setTimerPaused(true);
+      const phBox = document.getElementById('phone-box');
+      phBox.style.display = 'block';
+      phBox.innerHTML = `
+        <div class="phone-top">
+          <div class="phone-avatar">📞</div>
+          <div>
+            <div class="mono" style="font-size:12.5px;font-weight:800;color:#34d399">DIALING ${friendName.toUpperCase()}...</div>
+            <div class="mono" style="font-size:11px;color:#94a3b8">⏸️ Question timer paused during call</div>
+          </div>
+        </div>
+        <div class="phone-text">Ringing... Ringing...</div>
+      `;
+      Arcade.beep(440, 0.25, 'sine', 0.12);
+      phoneTimers.push(setTimeout(() => Arcade.beep(440, 0.25, 'sine', 0.12), 450));
+
+      phoneTimers.push(setTimeout(() => {
+        phBox.innerHTML = `
+          <div class="phone-top">
+            <div class="phone-avatar talking">🗣️</div>
+            <div>
+              <div class="mono" style="font-size:12.5px;font-weight:800;color:#34d399">
+                🟢 ${friendName.toUpperCase()} IS TALKING
+                <span class="phone-bars"><span></span><span></span><span></span></span>
+              </div>
+              <div class="mono" style="font-size:11px;color:#94a3b8">⏸️ Timer resumes when call ends</div>
+            </div>
+          </div>
+          <div class="phone-text" id="phone-live-text">""</div>
+        `;
+        if (voiceOn && 'speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(fullLine);
+            u.pitch = 1.12; u.rate = 1.02;
+            window.speechSynthesis.speak(u);
+          } catch (_) {}
+        }
+        const words = fullLine.split(' ');
+        const liveEl = document.getElementById('phone-live-text');
+        let wi = 0;
+        const stepWord = () => {
+          if (wi < words.length) {
+            wi++;
+            if (liveEl) liveEl.textContent = `"${words.slice(0, wi).join(' ')}"`;
+            if (wi % 3 === 0) Arcade.beep(520 + (wi % 5) * 45, 0.03, 'triangle', 0.04);
+            phoneTimers.push(setTimeout(stepWord, 190));
+          } else {
+            phoneTimers.push(setTimeout(() => {
+              const av = phBox.querySelector('.phone-avatar');
+              if (av) av.classList.remove('talking');
+              const bars = phBox.querySelector('.phone-bars');
+              if (bars) bars.remove();
+              const hdr = phBox.querySelector('.phone-top .mono');
+              if (hdr) hdr.textContent = `📞 ${friendName.toUpperCase()} · CALL ENDED`;
+              setTimerPaused(false);
+              Arcade.sfxHit();
+            }, 600));
+          }
+        };
+        stepWord();
+      }, 1300));
     };
+
     document.getElementById('ll-switch').onclick = function() {
       if (locked || used.s) return; used.s = true; this.disabled = true;
-      loadQ(BACKUP); showBanner('🔄 Question switched!'); Arcade.sfxHit();
+      const bank = idx < 5 ? EASY_BANK : (idx < 10 ? MED_BANK : (idx < 13 ? HARD_BANK : JACKPOT_BANK));
+      const alt = shuffleOptions(bank[Math.floor(Math.random() * bank.length)]);
+      loadQ(alt);
+      showBanner('🔄 Question switched!');
+      Arcade.sfxHit();
     };
+
+    const voiceBtn = document.getElementById('btn-voice');
+    voiceBtn.textContent = `🎙️ Host Voice: ${voiceOn ? 'ON' : 'OFF'}`;
+    voiceBtn.onclick = () => {
+      voiceOn = !voiceOn;
+      localStorage.setItem('mil_voice', voiceOn ? '1' : '0');
+      voiceBtn.textContent = `🎙️ Host Voice: ${voiceOn ? 'ON' : 'OFF'}`;
+      if (!voiceOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    };
+
     document.getElementById('btn-walk').onclick = () => {
-      const won = idx > 0 ? PRIZES[idx-1] : '$0';
+      const won = idx > 0 ? PRIZES[idx - 1] : '$0';
       if (idx > 0) Arcade.saveBest('millionaire', idx, won);
-      end(`💼 You walked away with ${won}!`);
+      end(`💼 You walked away with ${won}!`, won);
     };
+
     document.getElementById('btn-restart').onclick = () => {
-      idx = 0; used = {};
+      gameQs = pickSession(); idx = 0; used = {};
       ['ll-50','ll-aud','ll-phone','ll-switch'].forEach(id => document.getElementById(id).disabled = false);
       document.getElementById('btn-restart').style.display = 'none';
       document.getElementById('btn-walk').style.display = 'inline-block';
       loadQ();
     };
+
+    gameQs = pickSession();
     loadQ();
   </script>
 </body>
