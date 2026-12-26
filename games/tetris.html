@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Tetris — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <div class="wrap" style="max-width:480px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-score" style="color:#fde047">SCORE: 0</span>
+        <span class="stat-pill" id="s-lines" style="color:#38bdf8">LINES: 0</span>
+        <span class="stat-pill" id="s-best" style="color:#f45b84">🏆 BEST: —</span>
+      </div>
+      <canvas id="cv" class="arcade-canvas" width="280" height="560"></canvas>
+      <div class="controls-hint">← / → Move · ↑ Rotate · ↓ Soft Drop · SPACE Hard Drop</div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('🟦 NEON TETRIS');
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    const COLS = 10, ROWS = 20, S = 28;
+    const SHAPES = [
+      { m: [[1,1,1,1]], c: '#38bdf8' },
+      { m: [[1,1],[1,1]], c: '#fde047' },
+      { m: [[0,1,0],[1,1,1]], c: '#a855f7' },
+      { m: [[0,1,1],[1,1,0]], c: '#4ade80' },
+      { m: [[1,1,0],[0,1,1]], c: '#ef4444' },
+      { m: [[1,0,0],[1,1,1]], c: '#3b82f6' },
+      { m: [[0,0,1],[1,1,1]], c: '#fb923c' }
+    ];
+    let board, cur, score = 0, lines = 0, alive = true, dropT = 0, lastT = 0;
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('tetris', '0');
+
+    function newPiece() {
+      const sh = SHAPES[Math.floor(Math.random()*SHAPES.length)];
+      cur = { m: sh.m.map(r=>r.slice()), c: sh.c, x: Math.floor((COLS - sh.m[0].length)/2), y: 0 };
+      if (collides(cur.m, cur.x, cur.y)) {
+        alive = false; Arcade.sfxLose();
+        Arcade.saveBest('tetris', score, score + ' pts');
+        document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('tetris');
+      }
+    }
+
+    function collides(m, ox, oy) {
+      for (let y=0;y<m.length;y++) for (let x=0;x<m[y].length;x++) {
+        if (!m[y][x]) continue;
+        const nx = ox + x, ny = oy + y;
+        if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+        if (ny >= 0 && board[ny][nx]) return true;
+      }
+      return false;
+    }
+
+    function merge() {
+      cur.m.forEach((r,y) => r.forEach((v,x) => { if (v && cur.y+y >= 0) board[cur.y+y][cur.x+x] = cur.c; }));
+      let cleared = 0;
+      for (let y = ROWS - 1; y >= 0; y--) {
+        if (board[y].every(Boolean)) { board.splice(y, 1); board.unshift(Array(COLS).fill(0)); cleared++; y++; }
+      }
+      if (cleared) {
+        lines += cleared;
+        score += [0, 100, 300, 500, 800][cleared] || 800;
+        Arcade.sfxWin();
+      } else Arcade.beep(320, 0.04);
+      document.getElementById('s-score').textContent = 'SCORE: ' + score;
+      document.getElementById('s-lines').textContent = 'LINES: ' + lines;
+      newPiece();
+    }
+
+    function rotate() {
+      const rot = cur.m[0].map((_, i) => cur.m.map(r => r[i]).reverse());
+      if (!collides(rot, cur.x, cur.y)) { cur.m = rot; Arcade.beep(520, 0.03); }
+      else if (!collides(rot, cur.x - 1, cur.y)) { cur.x--; cur.m = rot; }
+      else if (!collides(rot, cur.x + 1, cur.y)) { cur.x++; cur.m = rot; }
+    }
+
+    function reset() {
+      board = Array.from({length:ROWS}, () => Array(COLS).fill(0));
+      score = 0; lines = 0; alive = true;
+      document.getElementById('s-score').textContent = 'SCORE: 0';
+      document.getElementById('s-lines').textContent = 'LINES: 0';
+      newPiece();
+    }
+
+    function draw(ts = 0) {
+      const dt = ts - lastT; lastT = ts;
+      if (alive) {
+        dropT += dt;
+        const speed = Math.max(120, 540 - lines * 14);
+        if (dropT > speed) {
+          dropT = 0;
+          if (!collides(cur.m, cur.x, cur.y + 1)) cur.y++;
+          else merge();
+        }
+      }
+      ctx.fillStyle = '#060c1a'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.strokeStyle = 'rgba(56,189,248,0.07)';
+      for (let x=0;x<=COLS;x++){ ctx.beginPath(); ctx.moveTo(x*S,0); ctx.lineTo(x*S,560); ctx.stroke(); }
+      for (let y=0;y<=ROWS;y++){ ctx.beginPath(); ctx.moveTo(0,y*S); ctx.lineTo(280,y*S); ctx.stroke(); }
+
+      board.forEach((r,y) => r.forEach((c,x) => {
+        if (c) { ctx.fillStyle = c; ctx.fillRect(x*S+1, y*S+1, S-2, S-2); }
+      }));
+
+      if (alive && cur) {
+        // Ghost preview
+        let gy = cur.y;
+        while (!collides(cur.m, cur.x, gy + 1)) gy++;
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        cur.m.forEach((r,y) => r.forEach((v,x) => { if (v) ctx.fillRect((cur.x+x)*S+2, (gy+y)*S+2, S-4, S-4); }));
+        ctx.fillStyle = cur.c;
+        cur.m.forEach((r,y) => r.forEach((v,x) => { if (v) ctx.fillRect((cur.x+x)*S+1, (cur.y+y)*S+1, S-2, S-2); }));
+      } else {
+        ctx.fillStyle = 'rgba(5,11,22,0.85)'; ctx.fillRect(20, 210, 240, 120);
+        ctx.strokeStyle = '#38bdf8'; ctx.strokeRect(20, 210, 240, 120);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(`GAME OVER`, 140, 254);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 13px monospace';
+        ctx.fillText(`SCORE: ${score} · CLICK TO RETRY`, 140, 290);
+      }
+      requestAnimationFrame(draw);
+    }
+
+    window.addEventListener('keydown', e => {
+      if (!alive) { if (e.key === 'Enter') reset(); return; }
+      if (e.key === 'ArrowLeft' || e.key === 'a') { if (!collides(cur.m, cur.x-1, cur.y)) cur.x--; }
+      else if (e.key === 'ArrowRight' || e.key === 'd') { if (!collides(cur.m, cur.x+1, cur.y)) cur.x++; }
+      else if (e.key === 'ArrowDown' || e.key === 's') { e.preventDefault(); if (!collides(cur.m, cur.x, cur.y+1)) { cur.y++; score++; } }
+      else if (e.key === 'ArrowUp' || e.key === 'w') { e.preventDefault(); rotate(); }
+      else if (e.code === 'Space') { e.preventDefault(); while (!collides(cur.m, cur.x, cur.y+1)) { cur.y++; score += 2; } merge(); }
+    });
+    cv.onclick = () => { if (!alive) reset(); };
+    reset();
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>

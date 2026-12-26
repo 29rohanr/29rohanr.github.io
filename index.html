@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Brillion Arcade — 20 Free Browser Games, Trivia, Racing & Puzzles</title>
-  <meta name="description" content="Play 20 free browser games in the Brillion Arcade: Brillion Daily Trivia, Kaun Banega Crorepati, Who Wants to Be a Millionaire, Neon Drift Racer, Police Chase, 2048, Word Rush, Chess Puzzles, and more!" />
+  <title>Brillion Arcade — 25 Free Browser Games, Trivia, Mario, Mini Golf & Classics</title>
+  <meta name="description" content="Play 25 free browser games in the Brillion Arcade: Brillion Daily Trivia, Kaun Banega Crorepati, Who Wants to Be a Millionaire, Super Pixel Mario, Cosmic Mini Golf Pro, Pac-Maze, Neon Tetris, Dino Runner, Car Racing & more!" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b162c'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='800' fill='%23fde047' font-family='monospace'%3EB%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,10 +18,10 @@
     <a href="./" class="brand">
       <span class="brand-logo">🕹️</span>
       <span class="brand-name">BRILLION ARCADE</span>
-      <span class="brand-pill mono">20 GAMES</span>
+      <span class="brand-pill mono">25 GAMES</span>
     </a>
     <div class="search-wrap">
-      <input type="search" id="arcade-search" class="search-input" placeholder="Search 20 games (KBC, car, chess, trivia...)" aria-label="Search games" />
+      <input type="search" id="arcade-search" class="search-input" placeholder="Search 25 games (Mario, Golf, KBC, Tetris, Pac-Maze...)" aria-label="Search games" />
     </div>
   </header>
 
@@ -36,7 +36,7 @@
         </p>
         <div class="hero-btns">
           <a href="/brillion/" class="btn-play-hero">PLAY BRILLION ↑</a>
-          <a href="#games-grid" class="btn-browse">Browse All 20 Games ↓</a>
+          <a href="#games-grid" class="btn-browse">Browse All 25 Games ↓</a>
         </div>
       </div>
       <div class="hero-right">
@@ -52,8 +52,9 @@
 
     <!-- Category Filter Tabs -->
     <nav class="cat-tabs" id="cat-tabs" aria-label="Game categories">
-      <button class="cat-tab active" data-cat="all">🕹️ All Games (20)</button>
+      <button class="cat-tab active" data-cat="all">🕹️ All Games (25)</button>
       <button class="cat-tab" data-cat="trivia">🌟 Trivia &amp; Shows (5)</button>
+      <button class="cat-tab" data-cat="nostalgic">👾 Nostalgic &amp; Golf (5)</button>
       <button class="cat-tab" data-cat="racing">🏎️ Car &amp; Action (5)</button>
       <button class="cat-tab" data-cat="puzzle">🧠 Puzzles &amp; Strategy (5)</button>
       <button class="cat-tab" data-cat="classic">🎯 Reflex &amp; Classics (5)</button>
@@ -64,7 +65,7 @@
   </main>
 
   <footer class="arcade-footer mono">
-    <span>BRILLION ARCADE · 20 FREE BROWSER GAMES · ZERO DOWNLOADS</span>
+    <span>BRILLION ARCADE · 25 FREE BROWSER GAMES · ZERO DOWNLOADS</span>
   </footer>
 
   <script>
@@ -75,6 +76,13 @@
       { id: 'millionaire', title: 'Who Wants to Be a Millionaire', cat: 'trivia', emoji: '💵', accent: '#38bdf8', href: 'games/millionaire.html', tag: '$1,000,000', desc: '15-question Hot Seat ($100 → $1M) from a 60-question bank with Host Voice, live Audience Poll, talking Phone-a-Friend & ovations!' },
       { id: 'capitals',    title: 'Capital Blitz',            cat: 'trivia',  emoji: '🗺️', accent: '#34d399', href: 'games/capitals.html',      tag: '60s SPEED',     desc: '60-second world capitals speed run with streak multipliers and 100+ countries.' },
       { id: 'truebluff',   title: 'True or Bluff',            cat: 'trivia',  emoji: '🎭', accent: '#f472b6', href: 'games/truebluff.html',     tag: 'FACT OR FAKE',  desc: 'Wild trivia statements — can you spot real bizarre facts from sneaky bluffs?' },
+
+      // NOSTALGIC & MINI GOLF (5)
+      { id: 'mario',       title: 'Super Pixel Mario',        cat: 'nostalgic', emoji: '🍄', accent: '#ef4444', href: 'games/mario.html',       tag: '3 WORLDS',      desc: 'Classic side-scrolling platformer! Bump ? blocks, grab Super Mushrooms, stomp enemies & reach the flagpole!' },
+      { id: 'minigolf',    title: 'Cosmic Mini Golf Pro',     cat: 'nostalgic', emoji: '⛳', accent: '#22c55e', href: 'games/minigolf.html',    tag: '9 HOLES · PAR 5',desc: '9-hole course with Par 3s, 4s & 5s, sand traps, water hazards, moving gates, boost pads, bumpers & portals!' },
+      { id: 'pacmaze',     title: 'Pac-Maze Chomp',           cat: 'nostalgic', emoji: '👻', accent: '#fde047', href: 'games/pacmaze.html',     tag: 'RETRO MAZE',    desc: 'Chomp every neon dot in the maze, dodge 4 chasing ghosts & grab Power Pellets to turn the tables!' },
+      { id: 'tetris',      title: 'Neon Tetris',              cat: 'nostalgic', emoji: '🟦', accent: '#38bdf8', href: 'games/tetris.html',      tag: 'BLOCK DROP',    desc: 'All 7 classic blocks with ghost drop preview, hard drop, wall kicks & escalating speed levels!' },
+      { id: 'dinorun',     title: 'Dino Jump Runner',         cat: 'nostalgic', emoji: '🦖', accent: '#4ade80', href: 'games/dinorun.html',     tag: 'ENDLESS RUN',   desc: 'Jump over cacti, duck under swooping pterodactyls & survive the day/night speed cycle!' },
 
       // CAR & ACTION (5)
       { id: 'drift',       title: 'Neon Drift Racer',         cat: 'racing',  emoji: '🏎️', accent: '#f45b84', href: 'games/drift.html',         tag: 'CAR RACING',    desc: 'High-speed 4-lane highway racer! Dodge traffic, grab coins & fire turbo nitro!' },

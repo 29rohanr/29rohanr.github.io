@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cosmic Mini Golf Pro — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .scorecard { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-top: 12px; }
+    .sc-cell { background: #091326; border: 1px solid #22395d; border-radius: 6px; padding: 5px 2px; text-align: center; font-family: var(--font-mono); font-size: 10.5px; }
+    .sc-cell.curr { border-color: #fde047; background: rgba(253,224,71,0.12); }
+    .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; font-family: var(--font-mono); font-size: 11px; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:780px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-hole" style="color:#4ade80">HOLE 1 / 9 · PAR 3</span>
+        <span class="stat-pill" id="s-strokes" style="color:#fde047">STROKES: 0</span>
+        <span class="stat-pill" id="s-total" style="color:#38bdf8">TOTAL: E</span>
+        <span class="stat-pill" id="s-best" style="color:#f45b84">🏆 BEST: —</span>
+        <button class="btn btn-ghost" id="btn-reset-hole" style="padding:6px 10px;font-size:11.5px">↻ Reset Hole</button>
+      </div>
+      <canvas id="cv" class="arcade-canvas" width="720" height="420"></canvas>
+      <div class="legend">
+        <span>🟨 Sand Trap (Slow)</span>
+        <span>🟦 Water (+1 Penalty)</span>
+        <span>⚡ Boost Pad</span>
+        <span>🟣 Portal Pair</span>
+        <span>🔴 Bouncy Bumper</span>
+        <span>🚪 Moving Gate</span>
+      </div>
+      <div id="scorecard" class="scorecard"></div>
+      <div class="controls-hint">Click &amp; Drag backwards from anywhere on the green to aim &amp; putt! (9 Holes: Par 3s, Par 4s &amp; Par 5s!)</div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('⛳ COSMIC MINI GOLF PRO');
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('minigolf', '—');
+
+    // 9 Handcrafted Holes with Par 3s, Par 4s, and Par 5s + Rich Obstacles!
+    const HOLES = [
+      // Hole 1 — Par 3: Warmup Bank Shot + Sand Trap
+      { par: 3, name: 'Opening Green', start: [90, 210], cup: [620, 210],
+        walls: [[310, 120, 22, 180]],
+        sands: [[430, 150, 90, 120]], waters: [], boosts: [], bumpers: [], gates: [], portals: [] },
+
+      // Hole 2 — Par 4: Dogleg Corridor with Moving Gate & Sand
+      { par: 4, name: 'Windmill Gate', start: [80, 340], cup: [635, 85],
+        walls: [[220, 140, 24, 280], [450, 0, 24, 260]],
+        sands: [[260, 290, 150, 80]], waters: [],
+        boosts: [{ x: 110, y: 120, w: 60, h: 36, vx: 0, vy: -0.55 }],
+        bumpers: [], gates: [{ x: 340, y: 140, w: 18, h: 95, minY: 40, maxY: 270, speed: 1.8 }], portals: [] },
+
+      // Hole 3 — Par 4: Water Moat & Turbo Bridge
+      { par: 4, name: 'Aqua Bridge', start: [80, 210], cup: [630, 210],
+        walls: [[260, 0, 22, 150], [260, 270, 22, 150]],
+        sands: [[480, 70, 85, 85], [480, 265, 85, 85]],
+        waters: [[300, 18, 140, 150], [300, 252, 140, 150]],
+        boosts: [{ x: 325, y: 185, w: 90, h: 50, vx: 0.65, vy: 0 }],
+        bumpers: [{ x: 560, y: 210, r: 18 }], gates: [], portals: [] },
+
+      // Hole 4 — Par 5: Pinball Canyon (Long Zig-Zag with 5 Bumpers & 2 Moving Gates!)
+      { par: 5, name: 'Pinball Canyon', start: [70, 70], cup: [650, 350],
+        walls: [[0, 145, 520, 20], [200, 265, 520, 20]],
+        sands: [[260, 180, 110, 70]],
+        waters: [[560, 20, 130, 110]],
+        boosts: [{ x: 540, y: 175, w: 50, h: 75, vx: -0.6, vy: 0 }],
+        bumpers: [{ x: 220, y: 75, r: 18 }, { x: 380, y: 75, r: 18 }, { x: 110, y: 215, r: 18 }, { x: 350, y: 345, r: 18 }, { x: 510, y: 345, r: 18 }],
+        gates: [{ x: 450, y: 170, w: 16, h: 70, minY: 170, maxY: 195, speed: 1.4 }], portals: [] },
+
+      // Hole 5 — Par 4: Wormhole Shortcut
+      { par: 4, name: 'Quantum Portals', start: [80, 330], cup: [635, 90],
+        walls: [[350, 0, 24, 420]], // full dividing wall — must use portal!
+        sands: [[160, 240, 120, 90], [450, 160, 110, 90]],
+        waters: [[160, 30, 130, 90]],
+        boosts: [],
+        bumpers: [{ x: 520, y: 90, r: 18 }, { x: 580, y: 165, r: 16 }],
+        gates: [],
+        portals: [{ x1: 245, y1: 165, x2: 435, y2: 330, r: 18 }] },
+
+      // Hole 6 — Par 5: Island Archipelago (Water Everywhere + Boost Pads + Moving Gate!)
+      { par: 5, name: 'Sky Archipelago', start: [70, 210], cup: [645, 210],
+        walls: [[190, 0, 20, 135], [190, 285, 20, 135], [490, 95, 20, 230]],
+        sands: [[260, 170, 80, 80]],
+        waters: [[220, 15, 240, 125], [220, 280, 240, 125]],
+        boosts: [{ x: 365, y: 185, w: 75, h: 50, vx: 0.6, vy: 0 }],
+        bumpers: [{ x: 575, y: 145, r: 16 }, { x: 575, y: 275, r: 16 }],
+        gates: [{ x: 530, y: 40, w: 16, h: 80, minY: 15, maxY: 315, speed: 2.2 }], portals: [] },
+
+      // Hole 7 — Par 3: Bumper Arena
+      { par: 3, name: 'Bumper Arena', start: [85, 210], cup: [630, 210],
+        walls: [[350, 155, 22, 110]],
+        sands: [], waters: [],
+        boosts: [{ x: 180, y: 70, w: 70, h: 38, vx: 0.55, vy: 0 }, { x: 180, y: 310, w: 70, h: 38, vx: 0.55, vy: 0 }],
+        bumpers: [{ x: 260, y: 210, r: 20 }, { x: 460, y: 135, r: 20 }, { x: 460, y: 285, r: 20 }, { x: 545, y: 210, r: 18 }],
+        gates: [], portals: [] },
+
+      // Hole 8 — Par 5: Double-Portal Fortress
+      { par: 5, name: 'Twin Wormholes', start: [70, 350], cup: [640, 70],
+        walls: [[230, 0, 22, 420], [470, 0, 22, 420]],
+        sands: [[280, 180, 150, 75]],
+        waters: [[280, 20, 150, 95], [510, 250, 180, 140]],
+        boosts: [{ x: 110, y: 170, w: 50, h: 65, vx: 0, vy: -0.55 }],
+        bumpers: [{ x: 355, y: 330, r: 18 }, { x: 565, y: 155, r: 18 }],
+        gates: [{ x: 350, y: 120, w: 18, h: 70, minY: 120, maxY: 260, speed: 1.9 }],
+        portals: [
+          { x1: 145, y1: 70, x2: 295, y2: 345, r: 18 },
+          { x1: 420, y1: 350, x2: 545, y2: 195, r: 18 }
+        ] },
+
+      // Hole 9 — Par 5: Championship Finale!
+      { par: 5, name: 'Grand Finale', start: [65, 210], cup: [650, 210],
+        walls: [[175, 0, 20, 155], [175, 265, 20, 155], [375, 110, 20, 200], [545, 0, 20, 150], [545, 270, 20, 150]],
+        sands: [[230, 60, 100, 75], [230, 285, 100, 75]],
+        waters: [[425, 25, 90, 105], [425, 290, 90, 105]],
+        boosts: [{ x: 245, y: 185, w: 80, h: 50, vx: 0.65, vy: 0 }],
+        bumpers: [{ x: 465, y: 210, r: 20 }, { x: 600, y: 130, r: 15 }, { x: 600, y: 290, r: 15 }],
+        gates: [{ x: 575, y: 150, w: 16, h: 75, minY: 140, maxY: 205, speed: 2.3 }],
+        portals: [] }
+    ];
+
+    let hIdx = 0, strokes = 0, scores = Array(9).fill(null), ball, lastSafe, dragging = false, dragCur = null, banner = '', bannerT = 0, portalCd = 0, courseDone = false;
+
+    function loadHole(i) {
+      hIdx = i; strokes = 0; portalCd = 0;
+      const H = HOLES[hIdx];
+      ball = { x: H.start[0], y: H.start[1], vx: 0, vy: 0, r: 9 };
+      lastSafe = { x: H.start[0], y: H.start[1] };
+      H.gates.forEach(g => { g.dir = 1; });
+      updateHud();
+    }
+
+    function totalVsPar() {
+      let s = 0, p = 0;
+      scores.forEach((v, i) => { if (v !== null) { s += v; p += HOLES[i].par; } });
+      const d = s - p;
+      return d === 0 ? 'E' : (d > 0 ? `+${d}` : `${d}`);
+    }
+
+    function updateHud() {
+      const H = HOLES[hIdx];
+      document.getElementById('s-hole').textContent = `HOLE ${hIdx+1}/9 · PAR ${H.par} · ${H.name}`;
+      document.getElementById('s-strokes').textContent = `STROKES: ${strokes}`;
+      document.getElementById('s-total').textContent = `TOTAL: ${totalVsPar()}`;
+      const sc = document.getElementById('scorecard');
+      sc.innerHTML = HOLES.map((h, i) => `
+        <div class="sc-cell${i===hIdx ? ' curr' : ''}">
+          <div style="color:#94a3b8">H${i+1} (P${h.par})</div>
+          <div style="font-weight:800;color:${scores[i]===null?'#64748b':(scores[i]<=h.par?'#4ade80':'#f87171')}">${scores[i] ?? '—'}</div>
+        </div>
+      `).join('');
+    }
+
+    function rectHit(bx, by, br, rx, ry, rw, rh) {
+      const cx = Math.max(rx, Math.min(bx, rx + rw));
+      const cy = Math.max(ry, Math.min(by, ry + rh));
+      return Math.hypot(bx - cx, by - cy) < br;
+    }
+
+    function resolveWall(rx, ry, rw, rh) {
+      const cx = Math.max(rx, Math.min(ball.x, rx + rw));
+      const cy = Math.max(ry, Math.min(ball.y, ry + rh));
+      const dx = ball.x - cx, dy = ball.y - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist < ball.r && dist > 0.0001) {
+        const nx = dx / dist, ny = dy / dist;
+        ball.x = cx + nx * ball.r; ball.y = cy + ny * ball.r;
+        const dot = ball.vx * nx + ball.vy * ny;
+        if (dot < 0) {
+          ball.vx = (ball.vx - 2 * dot * nx) * 0.85;
+          ball.vy = (ball.vy - 2 * dot * ny) * 0.85;
+          Arcade.beep(320, 0.03);
+        }
+      }
+    }
+
+    function step() {
+      const H = HOLES[hIdx];
+      // Move gates
+      for (const g of H.gates) {
+        g.y += g.speed * (g.dir || 1);
+        if (g.y <= g.minY) { g.y = g.minY; g.dir = 1; }
+        if (g.y >= g.maxY) { g.y = g.maxY; g.dir = -1; }
+      }
+      if (portalCd > 0) portalCd--;
+      if (bannerT > 0) bannerT--;
+
+      const spd = Math.hypot(ball.vx, ball.vy);
+      if (spd > 0.05) {
+        ball.x += ball.vx; ball.y += ball.vy;
+        // Outer borders
+        if (ball.x < 14 + ball.r) { ball.x = 14 + ball.r; ball.vx = Math.abs(ball.vx)*0.85; Arcade.beep(300,0.03); }
+        if (ball.x > cv.width - 14 - ball.r) { ball.x = cv.width - 14 - ball.r; ball.vx = -Math.abs(ball.vx)*0.85; Arcade.beep(300,0.03); }
+        if (ball.y < 14 + ball.r) { ball.y = 14 + ball.r; ball.vy = Math.abs(ball.vy)*0.85; Arcade.beep(300,0.03); }
+        if (ball.y > cv.height - 14 - ball.r) { ball.y = cv.height - 14 - ball.r; ball.vy = -Math.abs(ball.vy)*0.85; Arcade.beep(300,0.03); }
+
+        // Walls & Moving Gates
+        for (const [x,y,w,h] of H.walls) resolveWall(x,y,w,h);
+        for (const g of H.gates) resolveWall(g.x, g.y, g.w, g.h);
+
+        // Bouncy Bumpers
+        for (const bp of H.bumpers) {
+          const dx = ball.x - bp.x, dy = ball.y - bp.y, d = Math.hypot(dx, dy);
+          if (d < ball.r + bp.r) {
+            const nx = dx / d, ny = dy / d;
+            ball.x = bp.x + nx * (ball.r + bp.r + 1); ball.y = bp.y + ny * (ball.r + bp.r + 1);
+            const boost = Math.max(5.5, spd * 1.25);
+            ball.vx = nx * boost; ball.vy = ny * boost;
+            Arcade.beep(780, 0.06);
+          }
+        }
+
+        // Boost Pads
+        for (const b of H.boosts) {
+          if (rectHit(ball.x, ball.y, ball.r, b.x, b.y, b.w, b.h)) {
+            ball.vx += b.vx; ball.vy += b.vy;
+          }
+        }
+
+        // Portals
+        if (portalCd === 0) {
+          for (const p of H.portals) {
+            if (Math.hypot(ball.x - p.x1, ball.y - p.y1) < p.r) {
+              ball.x = p.x2; ball.y = p.y2; portalCd = 30; Arcade.sfxWin(); break;
+            } else if (Math.hypot(ball.x - p.x2, ball.y - p.y2) < p.r) {
+              ball.x = p.x1; ball.y = p.y1; portalCd = 30; Arcade.sfxWin(); break;
+            }
+          }
+        }
+
+        // Water Hazard (+1 penalty stroke & reset)
+        for (const [x,y,w,h] of H.waters) {
+          if (rectHit(ball.x, ball.y, 4, x, y, w, h)) {
+            strokes++; ball.x = lastSafe.x; ball.y = lastSafe.y; ball.vx = 0; ball.vy = 0;
+            banner = '💦 WATER HAZARD! +1 PENALTY STROKE'; bannerT = 90;
+            Arcade.sfxLose(); updateHud(); break;
+          }
+        }
+
+        // Friction (Sand trap = heavy drag!)
+        let inSand = H.sands.some(([x,y,w,h]) => rectHit(ball.x, ball.y, 4, x, y, w, h));
+        const drag = inSand ? 0.90 : 0.982;
+        ball.vx *= drag; ball.vy *= drag;
+        if (Math.hypot(ball.vx, ball.vy) < 0.08) { ball.vx = 0; ball.vy = 0; }
+
+        // Cup check!
+        if (Math.hypot(ball.x - H.cup[0], ball.y - H.cup[1]) < 15 && Math.hypot(ball.vx, ball.vy) < 7.5) {
+          ball.vx = 0; ball.vy = 0; ball.x = H.cup[0]; ball.y = H.cup[1];
+          scores[hIdx] = strokes;
+          const diff = strokes - H.par;
+          const term = strokes === 1 ? '🌟 HOLE IN ONE!!' : (diff <= -2 ? '🦅 EAGLE!' : (diff === -1 ? '🐦 BIRDIE!' : (diff === 0 ? '⛳ PAR!' : `+${diff} BOGEY`)));
+          banner = `${term} (${strokes} strokes)`; bannerT = 110;
+          Arcade.sfxWin(); updateHud();
+          setTimeout(() => {
+            if (hIdx < HOLES.length - 1) loadHole(hIdx + 1);
+            else {
+              courseDone = true;
+              const totS = scores.reduce((a,b)=>a+b,0);
+              const totP = HOLES.reduce((a,h)=>a+h.par,0);
+              const vs = totS - totP;
+              const vsStr = vs === 0 ? 'E' : (vs > 0 ? `+${vs}` : `${vs}`);
+              Arcade.saveBest('minigolf', totS, `${totS} (${vsStr})`, true);
+              document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('minigolf');
+            }
+          }, 1100);
+        }
+      }
+    }
+
+    function draw() {
+      const H = HOLES[hIdx];
+      // Border & Fairway Green
+      ctx.fillStyle = '#0f2942'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = '#15803d'; ctx.fillRect(14, 14, cv.width - 28, cv.height - 28);
+      // Fairway stripes
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      for (let x = 14; x < cv.width - 14; x += 48) ctx.fillRect(x, 14, 24, cv.height - 28);
+
+      // Sand traps
+      ctx.fillStyle = '#eab308';
+      for (const [x,y,w,h] of H.sands) { ctx.fillRect(x,y,w,h); ctx.strokeStyle = '#a16207'; ctx.strokeRect(x,y,w,h); }
+      // Water hazards
+      ctx.fillStyle = '#0284c7';
+      for (const [x,y,w,h] of H.waters) { ctx.fillRect(x,y,w,h); ctx.strokeStyle = '#7dd3fc'; ctx.strokeRect(x,y,w,h); }
+      // Boost pads
+      for (const b of H.boosts) {
+        ctx.fillStyle = 'rgba(56,189,248,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.fillStyle = '#fef08a'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(b.vx > 0 ? '» »' : (b.vx < 0 ? '« «' : '▲'), b.x + b.w/2, b.y + b.h/2 + 6);
+      }
+      // Portals
+      for (const p of H.portals) {
+        [[p.x1,p.y1],[p.x2,p.y2]].forEach(([px,py]) => {
+          ctx.fillStyle = '#7e22ce'; ctx.beginPath(); ctx.arc(px, py, p.r, 0, Math.PI*2); ctx.fill();
+          ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 3; ctx.stroke();
+        });
+      }
+      // Walls & Gates
+      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+      for (const [x,y,w,h] of H.walls) { ctx.fillRect(x,y,w,h); ctx.strokeRect(x,y,w,h); }
+      ctx.fillStyle = '#f59e0b';
+      for (const g of H.gates) { ctx.fillRect(g.x, g.y, g.w, g.h); }
+      // Bumpers
+      for (const bp of H.bumpers) {
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(bp.x, bp.y, bp.r, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.stroke();
+      }
+
+      // Cup & Flag
+      ctx.fillStyle = '#050a14'; ctx.beginPath(); ctx.arc(H.cup[0], H.cup[1], 14, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(H.cup[0], H.cup[1]); ctx.lineTo(H.cup[0], H.cup[1]-34); ctx.stroke();
+      ctx.fillStyle = '#f45b84'; ctx.beginPath(); ctx.moveTo(H.cup[0], H.cup[1]-34); ctx.lineTo(H.cup[0]+22, H.cup[1]-26); ctx.lineTo(H.cup[0], H.cup[1]-18); ctx.fill();
+
+      // Aiming slingshot line
+      if (dragging && dragCur && ball.vx === 0 && ball.vy === 0) {
+        const dx = ball.x - dragCur.x, dy = ball.y - dragCur.y;
+        const len = Math.min(140, Math.hypot(dx, dy));
+        const ang = Math.atan2(dy, dx);
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.setLineDash([6, 6]);
+        ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(ball.x + Math.cos(ang)*len, ball.y + Math.sin(ang)*len); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Ball
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
+
+      if (bannerT > 0) {
+        ctx.fillStyle = 'rgba(7,13,27,0.85)'; ctx.fillRect(190, 20, 340, 38);
+        ctx.strokeStyle = '#fde047'; ctx.strokeRect(190, 20, 340, 38);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(banner, 360, 44);
+      }
+
+      if (courseDone) {
+        const totS = scores.reduce((a,b)=>a+b,0);
+        const totP = HOLES.reduce((a,h)=>a+h.par,0);
+        ctx.fillStyle = 'rgba(5,11,22,0.86)'; ctx.fillRect(140, 120, 440, 175);
+        ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2; ctx.strokeRect(140, 120, 440, 175);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 24px monospace'; ctx.textAlign = 'center';
+        ctx.fillText('🏆 9-HOLE COURSE COMPLETE!', 360, 172);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 16px monospace';
+        ctx.fillText(`TOTAL: ${totS} STROKES (PAR ${totP} · ${totalVsPar()})`, 360, 214);
+        ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 13px monospace';
+        ctx.fillText('CLICK ANYWHERE TO PLAY ALL 9 HOLES AGAIN!', 360, 256);
+      }
+    }
+
+    function loop() { step(); draw(); requestAnimationFrame(loop); }
+
+    function getPos(e) {
+      const r = cv.getBoundingClientRect();
+      return { x: (e.clientX - r.left) * (cv.width / r.width), y: (e.clientY - r.top) * (cv.height / r.height) };
+    }
+    cv.addEventListener('pointerdown', e => {
+      if (courseDone) { courseDone = false; scores = Array(9).fill(null); loadHole(0); return; }
+      if (ball.vx !== 0 || ball.vy !== 0) return;
+      dragging = true; dragCur = getPos(e);
+    });
+    window.addEventListener('pointermove', e => { if (dragging) dragCur = getPos(e); });
+    window.addEventListener('pointerup', () => {
+      if (!dragging) return;
+      dragging = false;
+      if (!dragCur) return;
+      const dx = ball.x - dragCur.x, dy = ball.y - dragCur.y;
+      const power = Math.min(13.5, Math.hypot(dx, dy) * 0.11);
+      if (power > 0.6) {
+        const ang = Math.atan2(dy, dx);
+        lastSafe = { x: ball.x, y: ball.y };
+        ball.vx = Math.cos(ang) * power; ball.vy = Math.sin(ang) * power;
+        strokes++; updateHud(); Arcade.beep(480, 0.05);
+      }
+      dragCur = null;
+    });
+    document.getElementById('btn-reset-hole').onclick = () => loadHole(hIdx);
+    loadHole(0);
+    loop();
+  </script>
+</body>
+</html>

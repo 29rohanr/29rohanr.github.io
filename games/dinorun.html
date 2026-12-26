@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dino Jump Runner — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <div class="wrap" style="max-width:760px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-score" style="color:#4ade80">SCORE: 00000</span>
+        <span class="stat-pill" id="s-best" style="color:#fde047">🏆 HI: —</span>
+      </div>
+      <canvas id="cv" class="arcade-canvas" width="700" height="280"></canvas>
+      <div class="controls-hint">SPACE / ↑ / Tap to Jump · ↓ to Duck under Pterodactyls · Day/Night cycle every 500 pts!</div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('🦖 DINO JUMP RUNNER');
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    let y = 200, vy = 0, duck = false, obs = [], score = 0, speed = 6.2, alive = false, t = 0, spawnT = 0;
+    document.getElementById('s-best').textContent = '🏆 HI: ' + Arcade.getBest('dinorun', '00000');
+
+    function reset() { y = 200; vy = 0; duck = false; obs = []; score = 0; speed = 6.2; alive = true; spawnT = 0; Arcade.sfxHit(); }
+    function jump() {
+      if (!alive) { reset(); return; }
+      if (y >= 199) { vy = -11.5; Arcade.beep(580, 0.06); }
+    }
+
+    function loop() {
+      t++;
+      const isNight = Math.floor(score / 500) % 2 === 1;
+      ctx.fillStyle = isNight ? '#070e1f' : '#132544';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      // Ground line
+      ctx.strokeStyle = isNight ? '#fde047' : '#38bdf8'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, 240); ctx.lineTo(cv.width, 240); ctx.stroke();
+
+      if (alive) {
+        score += 0.25;
+        speed = Math.min(13.5, 6.2 + score / 280);
+        vy += 0.62; y = Math.min(200, y + vy);
+        if (y === 200) vy = 0;
+
+        spawnT++;
+        if (spawnT > Math.max(36, 76 - speed * 2.5)) {
+          spawnT = 0;
+          const bird = score > 150 && Math.random() < 0.28;
+          if (bird) obs.push({ x: 720, y: Math.random() < 0.5 ? 168 : 196, w: 34, h: 20, bird: true });
+          else {
+            const tall = Math.random() < 0.5;
+            obs.push({ x: 720, y: tall ? 196 : 210, w: tall ? 22 : 34, h: tall ? 44 : 30, bird: false });
+          }
+        }
+
+        const dh = duck ? 24 : 40, dy = duck ? y + 16 : y;
+        for (let i = obs.length - 1; i >= 0; i--) {
+          const o = obs[i]; o.x -= speed;
+          if (o.bird) {
+            ctx.fillStyle = '#f45b84';
+            ctx.fillRect(o.x, o.y + (Math.floor(t/8)%2===0 ? -4 : 4), o.w, 12);
+          } else {
+            ctx.fillStyle = '#22c55e';
+            ctx.fillRect(o.x, o.y, o.w, o.h);
+            ctx.fillRect(o.x - 5, o.y + 10, 6, 12);
+            ctx.fillRect(o.x + o.w - 1, o.y + 6, 6, 12);
+          }
+          if (72 < o.x + o.w - 4 && 72 + 28 > o.x + 4 && dy < o.y + o.h - 4 && dy + dh > o.y + 4) {
+            alive = false; Arcade.sfxLose();
+            const sc = Math.floor(score);
+            Arcade.saveBest('dinorun', sc, String(sc).padStart(5, '0'));
+            document.getElementById('s-best').textContent = '🏆 HI: ' + Arcade.getBest('dinorun');
+          }
+          if (o.x < -50) obs.splice(i, 1);
+        }
+
+        // Draw Dino
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(72, dy, 28, dh);
+        ctx.fillStyle = '#050a14'; ctx.fillRect(92, dy + 6, 4, 4);
+        document.getElementById('s-score').textContent = 'SCORE: ' + String(Math.floor(score)).padStart(5, '0');
+      } else {
+        ctx.fillStyle = '#4ade80'; ctx.fillRect(72, 200, 28, 40);
+        ctx.fillStyle = 'rgba(5,11,22,0.8)'; ctx.fillRect(175, 78, 350, 115);
+        ctx.strokeStyle = '#4ade80'; ctx.strokeRect(175, 78, 350, 115);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(score ? `SCORE: ${Math.floor(score)}` : 'DINO JUMP RUNNER', 350, 124);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 13px monospace';
+        ctx.fillText('PRESS SPACE OR CLICK TO RUN!', 350, 162);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Space' || e.key === 'ArrowUp' || e.key === 'w') { e.preventDefault(); jump(); }
+      if (e.key === 'ArrowDown' || e.key === 's') { e.preventDefault(); duck = true; }
+    });
+    window.addEventListener('keyup', e => { if (e.key === 'ArrowDown' || e.key === 's') duck = false; });
+    cv.addEventListener('pointerdown', jump);
+    loop();
+  </script>
+</body>
+</html>
