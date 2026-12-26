@@ -72,48 +72,73 @@
       const th = WORLD_THEMES[wIdx];
       const rng = makeSeededRng(wIdx + 101);
       const diff = wIdx / 24; // 0.0 (World 1) -> 1.0 (World 25)
-      const width = 56 + Math.floor(wIdx * 2.2); // 56 -> 108 tiles
+      const isNightmare = wIdx >= 19; // World 20 to World 25: Extreme Gauntlet!
+      const nmLevel = isNightmare ? (wIdx - 18) : 0; // 1 (W20) -> 6 (W25)
+      const width = isNightmare ? (112 + nmLevel * 6) : (56 + Math.floor(wIdx * 2.2));
       const flagX = width - 5;
 
-      // Progressive gaps (guaranteed clearable with double jump, width 2..4)
+      // Progressive gaps (World 20+ has wider, tighter chasms up to 5 tiles requiring sprint + double-jump!)
       const gaps = [];
-      let gx = 12 + Math.floor(rng() * 5);
+      let gx = isNightmare ? (9 + Math.floor(rng() * 3)) : (12 + Math.floor(rng() * 5));
       while (gx < flagX - 8) {
-        const gLen = 2 + (rng() < diff * 0.75 ? 1 : 0) + (wIdx >= 14 && rng() < diff * 0.45 ? 1 : 0);
+        let gLen = 2 + (rng() < diff * 0.75 ? 1 : 0) + (wIdx >= 14 && rng() < diff * 0.45 ? 1 : 0);
+        if (isNightmare) {
+          gLen = 3 + (rng() < 0.55 + nmLevel * 0.06 ? 1 : 0) + (rng() < 0.25 + nmLevel * 0.05 ? 1 : 0);
+          gLen = Math.min(5, gLen);
+        }
         gaps.push([gx, gx + gLen - 1]);
-        const spacing = Math.max(6, Math.round(14 - diff * 6.5) + Math.floor(rng() * 5));
+        const spacing = isNightmare
+          ? Math.max(4, 7 - Math.floor(nmLevel * 0.5) + Math.floor(rng() * 3))
+          : Math.max(6, Math.round(14 - diff * 6.5) + Math.floor(rng() * 5));
         gx += gLen + spacing;
       }
       const inGap = (x) => gaps.some(([a,b]) => x >= a && x <= b);
 
-      // Progressive pipes (taller & more frequent on higher worlds)
+      // Progressive pipes (World 20+ has taller, tighter pipes that also ambush-spawn Goombas!)
       const pipes = [];
-      let px = 10 + Math.floor(rng() * 4);
+      let px = isNightmare ? (8 + Math.floor(rng() * 3)) : (10 + Math.floor(rng() * 4));
       while (px < flagX - 7) {
         if (!inGap(px) && !inGap(px + 1) && !inGap(px - 1) && !inGap(px + 2)) {
-          const h = 2 + (rng() < 0.35 + diff * 0.45 ? 1 : 0) + (wIdx >= 10 && rng() < diff * 0.3 ? 1 : 0);
+          const h = isNightmare
+            ? (3 + (rng() < 0.55 + nmLevel * 0.06 ? 1 : 0))
+            : (2 + (rng() < 0.35 + diff * 0.45 ? 1 : 0) + (wIdx >= 10 && rng() < diff * 0.3 ? 1 : 0));
           pipes.push([px, Math.min(4, h)]);
-          px += Math.max(7, Math.round(13 - diff * 4.5) + Math.floor(rng() * 4));
+          px += isNightmare
+            ? Math.max(5, 8 - Math.floor(nmLevel * 0.4) + Math.floor(rng() * 3))
+            : Math.max(7, Math.round(13 - diff * 4.5) + Math.floor(rng() * 4));
         } else {
           px += 3;
         }
       }
       const nearPipe = (x) => pipes.some(([p]) => Math.abs(x - p) <= 2);
 
-      // Brick / ? / Mushroom blocks (including aerial bridges over wider gaps!)
+      // Brick / ? / Mushroom blocks (World 20+ has narrower platforms + elevated Goomba ambush ledges!)
       const blocks = [];
       const coins = [];
+      const roofEnemies = [];
       let mushPlaced = false;
-      for (let x = 6; x < flagX - 5; x += 4 + Math.floor(rng() * 3)) {
+      for (let x = 6; x < flagX - 5; x += (isNightmare ? 4 + Math.floor(rng() * 2) : 4 + Math.floor(rng() * 3))) {
         if (nearPipe(x)) continue;
         const row = inGap(x) ? 5 : (rng() < 0.35 ? 4 : 6);
-        const run = 2 + Math.floor(rng() * 3);
+        const run = isNightmare ? (inGap(x) ? 1 + (rng() < 0.4 ? 1 : 0) : 2 + Math.floor(rng() * 2)) : (2 + Math.floor(rng() * 3));
         for (let k = 0; k < run && x + k < flagX - 4; k++) {
           let tp = 'B';
-          if (!mushPlaced && k === 1) { tp = 'M'; mushPlaced = true; }
-          else if (rng() < 0.42) tp = '?';
+          if (!mushPlaced && k === 0 && !isNightmare) { tp = 'M'; mushPlaced = true; }
+          else if (!mushPlaced && x > 22 && k === 0 && isNightmare) { tp = 'M'; mushPlaced = true; }
+          else if (rng() < (isNightmare ? 0.25 : 0.42)) tp = '?';
           blocks.push([x + k, row, tp]);
           if (rng() < 0.5) coins.push([x + k, row - 2]);
+        }
+        // World 20+: Put ambush Goombas right on top of overhead brick platforms!
+        if (isNightmare && !inGap(x) && rng() < (0.48 + nmLevel * 0.06)) {
+          roofEnemies.push({
+            gx: x,
+            gy: row - 1,
+            speed: (2.3 + nmLevel * 0.2) * (rng() < 0.5 ? 1.25 : 1.0),
+            fast: true,
+            hunter: rng() < 0.65,
+            hopper: rng() < 0.35
+          });
         }
       }
       // Always place a few coins above gaps as jump guides
@@ -123,23 +148,36 @@
         if (b - a >= 2) coins.push([mid + 1, 3]);
       });
 
-      // Progressive enemies (count & speed increase every world; later worlds include fast red/purple Goombas!)
-      const enemies = [];
-      const enemyStep = Math.max(4, Math.round(9 - diff * 4.5));
-      for (let x = 9; x < flagX - 4; x += enemyStep + Math.floor(rng() * 3)) {
+      // Progressive enemies (World 20+ unleashes massive swarms of Fast, Hunter & Jumping Goombas!)
+      const enemies = [...roofEnemies];
+      const enemyStep = isNightmare ? Math.max(2, 3 - Math.floor(nmLevel / 3)) : Math.max(4, Math.round(9 - diff * 4.5));
+      for (let x = isNightmare ? 7 : 9; x < flagX - 3; x += enemyStep + (isNightmare ? Math.floor(rng() * 2) : Math.floor(rng() * 3))) {
         if (!inGap(x) && !nearPipe(x)) {
-          const fast = wIdx >= 5 && rng() < (0.15 + diff * 0.55);
-          enemies.push({
-            gx: x,
-            speed: (1.25 + diff * 1.65) * (fast ? 1.38 : 1.0),
-            fast
-          });
+          const packSize = isNightmare ? (rng() < (0.55 + nmLevel * 0.07) ? (rng() < 0.42 ? 3 : 2) : 1) : 1;
+          for (let k = 0; k < packSize; k++) {
+            const ex = x + k * 0.72;
+            if (ex >= flagX - 3 || inGap(Math.floor(ex)) || nearPipe(Math.floor(ex))) continue;
+            const fast = isNightmare ? (rng() < 0.75) : (wIdx >= 5 && rng() < (0.15 + diff * 0.55));
+            const hunter = isNightmare && rng() < (0.45 + nmLevel * 0.08);
+            const hopper = isNightmare && rng() < (0.28 + nmLevel * 0.07);
+            const baseSpd = isNightmare ? (2.35 + nmLevel * 0.22) : (1.25 + diff * 1.65);
+            enemies.push({
+              gx: ex,
+              gy: 8,
+              speed: baseSpd * (fast ? 1.32 : 1.0) * (hunter ? 1.12 : 1.0),
+              fast,
+              hunter,
+              hopper
+            });
+          }
         }
       }
 
       return {
-        name: `WORLD ${wIdx + 1} · ${th.name}`,
+        name: `WORLD ${wIdx + 1} · ${th.name}${isNightmare ? ' 💀' : ''}`,
         shortName: `W${wIdx + 1}: ${th.name}`,
+        isNightmare,
+        nmLevel,
         ...th,
         width,
         gaps,
@@ -161,7 +199,7 @@
     };
 
     let lvlIdx = 0, score = 0, coins = 0, lives = 3, state = 'play', camX = 0;
-    let p, tiles, ents, floatCoins, mush, popups, keys = {}, invuln = 0;
+    let p, tiles, ents, pipeSpawners, floatCoins, mush, popups, keys = {}, invuln = 0;
 
     // 8-Bit Chiptune Retro Platformer Soundtrack (Square lead + Triangle bouncy bassline!)
     let musicOn = localStorage.getItem('mario_music') !== '0';
@@ -241,7 +279,27 @@
         }
       });
       floatCoins = L.coins.map(([gx,gy]) => ({ x: gx*T + T/2, y: gy*T + T/2, taken: false }));
-      ents = L.enemies.map(en => ({ x: en.gx*T, y: 8*T, vx: -en.speed, vy: 0, w: 28, h: 28, fast: en.fast, alive: true }));
+      ents = L.enemies.map(en => ({
+        x: en.gx * T,
+        y: (en.gy ?? 8) * T,
+        vx: -en.speed,
+        speed: en.speed,
+        vy: 0,
+        w: 28,
+        h: 28,
+        fast: !!en.fast,
+        hunter: !!en.hunter,
+        hopper: !!en.hopper,
+        hopCd: Math.floor(Math.random() * 55) + 25,
+        alive: true
+      }));
+      // World 20+: Pipes act as Goomba ambush spawners!
+      pipeSpawners = L.isNightmare ? L.pipes.map(([gx, h]) => ({
+        x: gx * T + 18,
+        y: (8 - h) * T,
+        left: 2 + Math.floor(L.nmLevel / 2),
+        cd: 0
+      })) : [];
       mush = []; popups = [];
       p = { x: 2*T, y: 7*T, vx: 0, vy: 0, w: 26, h: 32, big: false, onGround: false, jumpsLeft: 2, face: 1 };
       camX = 0; invuln = 0; state = 'play';
@@ -385,15 +443,63 @@
           }
         }
 
-        // Enemies
+        // World 20+ Pipe Ambush Goomba Spawners!
+        if (L.isNightmare && pipeSpawners) {
+          for (const sp of pipeSpawners) {
+            if (sp.cd > 0) sp.cd--;
+            const dist = Math.abs(sp.x - p.x);
+            if (sp.left > 0 && sp.cd <= 0 && dist < 360 && dist > 65) {
+              sp.left--;
+              sp.cd = Math.max(55, 105 - L.nmLevel * 8);
+              const dir = p.x < sp.x ? -1 : 1;
+              const spd = 2.6 + L.nmLevel * 0.22;
+              ents.push({
+                x: sp.x,
+                y: sp.y - 6,
+                vx: dir * spd,
+                speed: spd,
+                vy: -6.8,
+                w: 28,
+                h: 28,
+                fast: true,
+                hunter: true,
+                hopper: Math.random() < 0.4,
+                hopCd: 45,
+                alive: true
+              });
+              Arcade.beep(260, 0.06, 'sawtooth');
+            }
+          }
+        }
+
+        // Enemies (with Hunter AI chasing Mario & Winged Hoppers jumping at Mario on World 20+!)
         for (const e of ents) {
           if (!e.alive) continue;
-          if (Math.abs(e.x - p.x) < 520) moveEntity(e, false);
+          const dx = p.x - e.x;
+          if (Math.abs(dx) < (L.isNightmare ? 640 : 520)) {
+            if (e.hunter && Math.abs(dx) < 340 && Math.abs(dx) > 12) {
+              const targetDir = dx > 0 ? 1 : -1;
+              if (Math.sign(e.vx) !== targetDir) {
+                e.vx = targetDir * (e.speed || Math.abs(e.vx));
+              }
+            }
+            if (e.hopper) {
+              e.hopCd--;
+              if (e.onGround && e.hopCd <= 0 && Math.abs(dx) < 320) {
+                e.vy = -(7.0 + Math.random() * 1.4);
+                e.onGround = false;
+                e.hopCd = Math.max(38, 78 - (L.nmLevel || 0) * 5);
+              }
+            }
+            moveEntity(e, false);
+          }
           if (e.y > cv.height + 40) { e.alive = false; continue; }
           if (p.x < e.x + e.w && p.x + p.w > e.x && p.y < e.y + e.h && p.y + p.h > e.y) {
-            if (p.vy > 0 && p.y + p.h - e.y < 18) {
-              e.alive = false; p.vy = -7.5; p.jumpsLeft = 1; score += 200; Arcade.beep(720, 0.07);
-              popups.push({ x: e.x, y: e.y-8, t: '+200', life: 32 });
+            if (p.vy > 0 && p.y + p.h - e.y < 19) {
+              e.alive = false; p.vy = -7.6; p.jumpsLeft = 1;
+              const pts = e.hunter ? 300 : (e.hopper ? 250 : 200);
+              score += pts; Arcade.beep(720, 0.07);
+              popups.push({ x: e.x, y: e.y-8, t: `+${pts}`, life: 32 });
             } else {
               hurtPlayer();
             }
@@ -450,11 +556,20 @@
         ctx.fillStyle = '#ef4444'; ctx.fillRect(m.x, m.y, m.w, 14);
         ctx.fillStyle = '#fde68a'; ctx.fillRect(m.x+5, m.y+14, m.w-10, 12);
       }
-      // Enemies (Detailed Goombas with angry eyebrows, fangs & animated waddling feet!)
+      // Enemies (Detailed Goombas: Standard Brown, Fast Red, Hunter Purple-Crimson with glowing eyes, and Winged Hoppers!)
       const waddle = Math.sin(performance.now() * 0.015) * 3;
+      const wingFlap = Math.sin(performance.now() * 0.03) * 5;
       for (const e of ents) {
         if (!e.alive) continue;
-        ctx.fillStyle = e.fast ? '#dc2626' : '#854d0e';
+        // Winged Hopper Goomba fluttering wings
+        if (e.hopper) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.ellipse(e.x - 1, e.y + 10 + wingFlap * 0.4, 7, 4, -0.35, 0, Math.PI * 2);
+          ctx.ellipse(e.x + 29, e.y + 10 + wingFlap * 0.4, 7, 4, 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = e.hunter ? '#7e22ce' : (e.fast ? '#dc2626' : '#854d0e');
         ctx.beginPath(); ctx.arc(e.x + 14, e.y + 13, 14, Math.PI, 0); ctx.fill();
         ctx.fillRect(e.x + 3, e.y + 13, 22, 8);
         // Tan stem & waddling brown shoes
@@ -462,9 +577,11 @@
         ctx.fillStyle = '#451a03';
         ctx.fillRect(e.x + 4, e.y + 23 + (waddle > 0 ? -1 : 1), 8, 5);
         ctx.fillRect(e.x + 16, e.y + 23 + (waddle > 0 ? 1 : -1), 8, 5);
-        // Expressive angry eyes & eyebrows
-        ctx.fillStyle = '#fff'; ctx.fillRect(e.x + 6, e.y + 9, 6, 6); ctx.fillRect(e.x + 16, e.y + 9, 6, 6);
-        ctx.fillStyle = '#0f172a'; ctx.fillRect(e.x + 8, e.y + 11, 2.5, 3.5); ctx.fillRect(e.x + 17.5, e.y + 11, 2.5, 3.5);
+        // Expressive angry eyes & eyebrows (Hunters have glowing yellow eyes!)
+        ctx.fillStyle = e.hunter ? '#fde047' : '#fff';
+        ctx.fillRect(e.x + 6, e.y + 9, 6, 6); ctx.fillRect(e.x + 16, e.y + 9, 6, 6);
+        ctx.fillStyle = e.hunter ? '#dc2626' : '#0f172a';
+        ctx.fillRect(e.x + 8, e.y + 11, 2.5, 3.5); ctx.fillRect(e.x + 17.5, e.y + 11, 2.5, 3.5);
         ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(e.x+5, e.y+8); ctx.lineTo(e.x+12, e.y+11); ctx.moveTo(e.x+23, e.y+8); ctx.lineTo(e.x+16, e.y+11); ctx.stroke();
       }
@@ -525,6 +642,20 @@
       }
       ctx.restore();
 
+      // Nightmare Mode HUD badge for World 20-25
+      if (L.isNightmare && state === 'play') {
+        const aliveGoombas = ents.filter(e => e.alive).length;
+        ctx.fillStyle = 'rgba(127, 29, 29, 0.85)';
+        ctx.fillRect(10, 10, 275, 24);
+        ctx.strokeStyle = '#f87171';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(10, 10, 275, 24);
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`💀 NIGHTMARE W${lvlIdx + 1} · 👾 ${aliveGoombas} GOOMBAS HUNTING`, 18, 26);
+      }
+
       document.getElementById('s-coins').textContent = '🪙 ' + coins;
       document.getElementById('s-score').textContent = 'SCORE: ' + score;
       document.getElementById('s-lives').textContent = '❤️'.repeat(Math.max(0, lives)) || '💀';
@@ -540,7 +671,11 @@
       requestAnimationFrame(loop);
     }
 
-    function restart() { lvlIdx = 0; score = 0; coins = 0; lives = 3; buildLevel(0); }
+    function restart() {
+      if (state === 'win') { lvlIdx = 0; score = 0; coins = 0; }
+      lives = 3;
+      buildLevel(lvlIdx);
+    }
     window.addEventListener('keydown', e => {
       startMusic();
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
