@@ -23,7 +23,7 @@
         <button class="btn btn-gold" id="btn-j">▲ JUMP</button>
         <button class="btn btn-cyan" id="btn-r">RIGHT ▶</button>
       </div>
-      <div class="controls-hint">← / → or A / D to Run · SPACE / ↑ / W to Jump · Bump ? Blocks · Stomp Enemies · Reach the Flagpole!</div>
+      <div class="controls-hint">← / → or A / D to Run · SPACE / ↑ / W to Jump (Press Twice to Double Jump!) · Bump ? Blocks · Stomp Enemies!</div>
     </div>
   </div>
   <script src="shared.js"></script>
@@ -101,7 +101,7 @@
       floatCoins = L.coins.map(([gx,gy]) => ({ x: gx*T + T/2, y: gy*T + T/2, taken: false }));
       ents = L.enemies.map(gx => ({ x: gx*T, y: 8*T, vx: -1.35, vy: 0, w: 28, h: 28, alive: true }));
       mush = []; popups = [];
-      p = { x: 2*T, y: 7*T, vx: 0, vy: 0, w: 26, h: 32, big: false, onGround: false, face: 1 };
+      p = { x: 2*T, y: 7*T, vx: 0, vy: 0, w: 26, h: 32, big: false, onGround: false, jumpsLeft: 2, face: 1 };
       camX = 0; invuln = 0; state = 'play';
       document.getElementById('s-world').textContent = L.name.split(' · ')[0];
     }
@@ -133,7 +133,11 @@
       if (e.vy > 0) {
         const by = Math.floor((e.y + e.h) / T);
         for (let gx = left; gx <= right; gx++) {
-          if (solidAt(gx, by)) { e.y = by * T - e.h - 0.01; e.vy = 0; e.onGround = true; break; }
+          if (solidAt(gx, by)) {
+            e.y = by * T - e.h - 0.01; e.vy = 0; e.onGround = true;
+            if (isPlayer) e.jumpsLeft = 2;
+            break;
+          }
         }
       } else if (e.vy < 0) {
         const ty = Math.floor(e.y / T);
@@ -172,6 +176,18 @@
       }
     }
 
+    function triggerJump() {
+      if (state !== 'play') return;
+      if (p.onGround || p.jumpsLeft > 0) {
+        const isDouble = !p.onGround && p.jumpsLeft === 1;
+        p.vy = isDouble ? (p.big ? -9.8 : -9.2) : (p.big ? -10.6 : -9.8);
+        p.onGround = false;
+        p.jumpsLeft = Math.max(0, p.jumpsLeft - 1);
+        Arcade.beep(isDouble ? 780 : 520, 0.08);
+        if (isDouble) popups.push({ x: p.x + p.w/2, y: p.y + p.h, t: '✨', life: 18 });
+      }
+    }
+
     function loop() {
       const L = LEVELS[lvlIdx];
       const grad = ctx.createLinearGradient(0, 0, 0, cv.height);
@@ -192,10 +208,6 @@
         if (left) { p.vx = -4.2; p.face = -1; }
         else if (right) { p.vx = 4.2; p.face = 1; }
         else p.vx *= 0.72;
-
-        if ((keys[' '] || keys['ArrowUp'] || keys['w'] || keys['W']) && p.onGround) {
-          p.vy = p.big ? -10.6 : -9.8; p.onGround = false; Arcade.beep(520, 0.08);
-        }
 
         moveEntity(p, true);
         if (p.y > cv.height + 40) { p.big = false; hurtPlayer(); }
@@ -229,7 +241,7 @@
           if (e.y > cv.height + 40) { e.alive = false; continue; }
           if (p.x < e.x + e.w && p.x + p.w > e.x && p.y < e.y + e.h && p.y + p.h > e.y) {
             if (p.vy > 0 && p.y + p.h - e.y < 18) {
-              e.alive = false; p.vy = -7.5; score += 200; Arcade.beep(720, 0.07);
+              e.alive = false; p.vy = -7.5; p.jumpsLeft = 1; score += 200; Arcade.beep(720, 0.07);
               popups.push({ x: e.x, y: e.y-8, t: '+200', life: 32 });
             } else {
               hurtPlayer();
@@ -331,6 +343,9 @@
     function restart() { lvlIdx = 0; score = 0; coins = 0; lives = 3; buildLevel(0); }
     window.addEventListener('keydown', e => {
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+      if (!e.repeat && (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W')) {
+        triggerJump();
+      }
       keys[e.key] = true;
       if (e.key === 'Enter' && state !== 'play') restart();
     });
@@ -342,7 +357,8 @@
       el.onpointerdown = () => { keys[key] = true; };
       el.onpointerup = el.onpointerleave = () => { keys[key] = false; };
     };
-    bindHold('btn-l', 'ArrowLeft'); bindHold('btn-r', 'ArrowRight'); bindHold('btn-j', ' ');
+    bindHold('btn-l', 'ArrowLeft'); bindHold('btn-r', 'ArrowRight');
+    document.getElementById('btn-j').onpointerdown = () => triggerJump();
     buildLevel(0);
     loop();
   </script>
