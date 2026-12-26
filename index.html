@@ -2,11 +2,152 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0; url=https://29rohanr.github.io/brillion/" />
-  <title>Brillion — Redirecting...</title>
-  <script>window.location.replace('https://29rohanr.github.io/brillion/' + window.location.hash);</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brillion Arcade — 20 Free Browser Games, Trivia, Racing & Puzzles</title>
+  <meta name="description" content="Play 20 free browser games in the Brillion Arcade: Brillion Daily Trivia, Kaun Banega Crorepati, Who Wants to Be a Millionaire, Neon Drift Racer, Police Chase, 2048, Word Rush, Chess Puzzles, and more!" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b162c'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='800' fill='%23fde047' font-family='monospace'%3EB%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="arcade.css" />
 </head>
-<body style="background:#0d2b45;color:#f1f5f9;font-family:monospace;display:grid;place-items:center;height:100vh;margin:0">
-  <p>Diving into <a href="https://29rohanr.github.io/brillion/" style="color:#38bdf8">Brillion</a>...</p>
+<body>
+  <div class="bg-stars" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a href="./" class="brand">
+      <span class="brand-logo">🕹️</span>
+      <span class="brand-name">BRILLION ARCADE</span>
+      <span class="brand-pill mono">20 GAMES</span>
+    </a>
+    <div class="search-wrap">
+      <input type="search" id="arcade-search" class="search-input" placeholder="Search 20 games (KBC, car, chess, trivia...)" aria-label="Search games" />
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Featured Flagship Banner: BRILLION -->
+    <section class="hero-banner">
+      <div class="hero-left">
+        <span class="featured-pill mono">🌟 FLAGSHIP DAILY GAME</span>
+        <h1 class="hero-title">BRILLION</h1>
+        <p class="hero-desc">
+          The Daily Sky-Ascent Trivia Game! Pick 1 of 2 categories each round — rarer answers rise higher and shine brighter from <strong>Bare</strong> ground to <strong>Brillion</strong> in the stars. Global Leaderboard &amp; Bell Curve live!
+        </p>
+        <div class="hero-btns">
+          <a href="/brillion/" class="btn-play-hero">PLAY BRILLION ↑</a>
+          <a href="#games-grid" class="btn-browse">Browse All 20 Games ↓</a>
+        </div>
+      </div>
+      <div class="hero-right">
+        <div class="tier-stack mono">
+          <div class="t-row" style="border-color:#fde047;color:#fde047">🌟 BRILLION <span>+100</span></div>
+          <div class="t-row" style="border-color:#d896ff;color:#d896ff">🌠 STARLIGHT <span>+85</span></div>
+          <div class="t-row" style="border-color:#ff5c93;color:#ff5c93">🌈 AURORA <span>+60</span></div>
+          <div class="t-row" style="border-color:#38bdf8;color:#38bdf8">☁️ CLOUD <span>+30</span></div>
+          <div class="t-row" style="border-color:#94a3b8;color:#94a3b8">🪨 BARE <span>+10</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Category Filter Tabs -->
+    <nav class="cat-tabs" id="cat-tabs" aria-label="Game categories">
+      <button class="cat-tab active" data-cat="all">🕹️ All Games (20)</button>
+      <button class="cat-tab" data-cat="trivia">🌟 Trivia &amp; Shows (5)</button>
+      <button class="cat-tab" data-cat="racing">🏎️ Car &amp; Action (5)</button>
+      <button class="cat-tab" data-cat="puzzle">🧠 Puzzles &amp; Strategy (5)</button>
+      <button class="cat-tab" data-cat="classic">🎯 Reflex &amp; Classics (5)</button>
+    </nav>
+
+    <!-- 20-Game Grid -->
+    <section id="games-grid" class="games-grid" aria-label="Arcade Games"></section>
+  </main>
+
+  <footer class="arcade-footer mono">
+    <span>BRILLION ARCADE · 20 FREE BROWSER GAMES · ZERO DOWNLOADS</span>
+  </footer>
+
+  <script>
+    const GAMES = [
+      // TRIVIA & GAME SHOWS (5)
+      { id: 'brillion',    title: 'Brillion',                 cat: 'trivia',  emoji: '🌟', accent: '#fde047', href: '/brillion/',               tag: 'DAILY TRIVIA',  desc: 'Rarer answers rise higher! 7 daily rounds with 2-category choice & global leaderboard.' },
+      { id: 'kbc',         title: 'Kaun Banega Crorepati',    cat: 'trivia',  emoji: '💰', accent: '#f59e0b', href: 'games/kbc.html',           tag: '₹7 CRORE',      desc: '15-question Indian & World Hot Seat with 50:50, Audience Poll, Phone-a-Friend & Double Dip!' },
+      { id: 'millionaire', title: 'Who Wants to Be a Millionaire', cat: 'trivia', emoji: '💵', accent: '#38bdf8', href: 'games/millionaire.html', tag: '$1,000,000', desc: 'Climb all 15 prize tiers to $1 Million with 4 classic lifelines & walk-away suspense!' },
+      { id: 'capitals',    title: 'Capital Blitz',            cat: 'trivia',  emoji: '🗺️', accent: '#34d399', href: 'games/capitals.html',      tag: '60s SPEED',     desc: '60-second world capitals speed run with streak multipliers and 100+ countries.' },
+      { id: 'truebluff',   title: 'True or Bluff',            cat: 'trivia',  emoji: '🎭', accent: '#f472b6', href: 'games/truebluff.html',     tag: 'FACT OR FAKE',  desc: 'Wild trivia statements — can you spot real bizarre facts from sneaky bluffs?' },
+
+      // CAR & ACTION (5)
+      { id: 'drift',       title: 'Neon Drift Racer',         cat: 'racing',  emoji: '🏎️', accent: '#f45b84', href: 'games/drift.html',         tag: 'CAR RACING',    desc: 'High-speed 4-lane highway racer! Dodge traffic, grab coins & fire turbo nitro!' },
+      { id: 'chase',       title: 'Police Chase Escape',      cat: 'racing',  emoji: '🚓', accent: '#ef4444', href: 'games/chase.html',         tag: 'GETAWAY CAR',   desc: '360° top-down getaway driving! Drift past swarming police cars and grab cash!' },
+      { id: 'shooter',     title: 'Starlight Shooter',        cat: 'racing',  emoji: '🚀', accent: '#a78bfa', href: 'games/shooter.html',       tag: 'SPACE ARCADE',  desc: 'Blast incoming alien waves, collect triple-shot & shield power-ups, survive bosses!' },
+      { id: 'skyflap',     title: 'Sky Flap',                 cat: 'racing',  emoji: '🐦', accent: '#38bdf8', href: 'games/skyflap.html',       tag: 'ONE-TAP',       desc: 'Tap or press Space to soar through glowing aurora pillars and earn medals.' },
+      { id: 'breakout',    title: 'Neon Brick Breaker',       cat: 'racing',  emoji: '🧱', accent: '#fb923c', href: 'games/breakout.html',      tag: 'ARKANOID',      desc: 'Smash glowing neon brick walls with wide-paddle and multi-ball power-ups!' },
+
+      // PUZZLES & STRATEGY (5)
+      { id: '2048',        title: '2048 Cosmic',              cat: 'puzzle',  emoji: '🔢', accent: '#fbbf24', href: 'games/2048.html',          tag: 'SLIDING PUZZLE',desc: 'Slide & merge glowing number tiles to reach 2048 and beyond — with Undo!' },
+      { id: 'wordrush',    title: 'Word Rush',                cat: 'puzzle',  emoji: '🟩', accent: '#22c55e', href: 'games/wordrush.html',      tag: '5-LETTER WORD', desc: 'Unlimited 5-letter word guessing with color clues, keyboard & win streaks.' },
+      { id: 'minesweeper', title: 'Minesweeper Pro',          cat: 'puzzle',  emoji: '💣', accent: '#94a3b8', href: 'games/minesweeper.html',   tag: 'CLASSIC LOGIC', desc: 'Easy, Medium & Hard grids with first-click safety, flag mode, and best times.' },
+      { id: 'chess',       title: 'Mini Chess Puzzles',       cat: 'puzzle',  emoji: '♟️', accent: '#e2e8f0', href: 'games/chess.html',         tag: 'CHECKMATE',     desc: 'Solve 15 interactive Mate-in-1 tactical chess puzzles on a crisp clickable board.' },
+      { id: 'simon',       title: 'Simon Pulse',              cat: 'puzzle',  emoji: '🧠', accent: '#c084fc', href: 'games/simon.html',         tag: 'MEMORY',        desc: 'Repeat increasingly fast neon light-and-sound patterns to test your memory.' },
+
+      // REFLEX & CLASSICS (5)
+      { id: 'snake',       title: 'Neon Snake',               cat: 'classic', emoji: '🐍', accent: '#4ade80', href: 'games/snake.html',         tag: 'CLASSIC',       desc: 'Smooth glowing Snake with golden bonus apples, speed boost, and wrap toggle.' },
+      { id: 'reaction',    title: 'Reaction Rush',            cat: 'classic', emoji: '⚡', accent: '#fde047', href: 'games/reaction.html',      tag: 'F1 REFLEX',     desc: '5-round millisecond lights-out reflex test — see if you have F1 driver reflexes!' },
+      { id: 'typing',      title: 'Speed Type Blitz',         cat: 'classic', emoji: '⌨️', accent: '#38bdf8', href: 'games/typing.html',        tag: 'WPM SPRINT',    desc: '30-second live typing sprint measuring Words Per Minute & accuracy.' },
+      { id: 'pong',        title: 'Cyber Pong',               cat: 'classic', emoji: '🏓', accent: '#f45b84', href: 'games/pong.html',          tag: '1P OR 2P',      desc: 'Fast neon Pong vs smart AI or 2-player local mode with spin physics!' },
+      { id: 'meteor',      title: 'Whack-a-Meteor',           cat: 'classic', emoji: '🔨', accent: '#fb923c', href: 'games/meteor.html',        tag: '45s FRENZY',    desc: 'Smash falling meteors & golden stars for combos — avoid the red decoy bombs!' }
+    ];
+
+    const grid = document.getElementById('games-grid');
+    const searchEl = document.getElementById('arcade-search');
+    let activeCat = 'all';
+
+    function getBestBadge(g) {
+      try {
+        const val = localStorage.getItem('ba_best_' + g.id);
+        if (val) return `<span class="best-badge mono">🏆 BEST: ${val}</span>`;
+      } catch (_) {}
+      return '';
+    }
+
+    function render() {
+      const q = (searchEl.value || '').trim().toLowerCase();
+      const list = GAMES.filter(g => {
+        if (activeCat !== 'all' && g.cat !== activeCat) return false;
+        if (q && !(g.title.toLowerCase().includes(q) || g.desc.toLowerCase().includes(q) || g.tag.toLowerCase().includes(q))) return false;
+        return true;
+      });
+      if (!list.length) {
+        grid.innerHTML = `<div class="empty-state mono">No games matched "${q}" — try another keyword!</div>`;
+        return;
+      }
+      grid.innerHTML = list.map((g, idx) => `
+        <a href="${g.href}" class="game-card" style="--accent:${g.accent}">
+          <div class="card-top">
+            <span class="card-emoji">${g.emoji}</span>
+            <span class="card-tag mono">${g.tag}</span>
+          </div>
+          <h2 class="card-title">${g.title}</h2>
+          <p class="card-desc">${g.desc}</p>
+          <div class="card-foot">
+            ${getBestBadge(g)}
+            <span class="play-pill mono">PLAY →</span>
+          </div>
+        </a>
+      `).join('');
+    }
+
+    document.querySelectorAll('.cat-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeCat = btn.dataset.cat;
+        document.querySelectorAll('.cat-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        render();
+      });
+    });
+    searchEl.addEventListener('input', render);
+    render();
+  </script>
+  <script data-goatcounter="https://hilolaitn.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

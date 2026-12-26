@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minesweeper Pro — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .ms-grid { display: grid; gap: 3px; margin: 12px auto 0; justify-content: center; }
+    .cell { width: 32px; height: 32px; border-radius: 5px; border: 1px solid #2b4570; background: #162847; color: #fff; font-family: var(--font-mono); font-size: 14px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .cell:hover:not(.open) { background: #1e355e; }
+    .cell.open { background: #0a1324; border-color: #16243d; cursor: default; }
+    .cell.mine { background: #991b1b; }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:680px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-mines" style="color:#f45b84">💣 10</span>
+        <span class="stat-pill" id="s-time" style="color:#fde047">⏱️ 0s</span>
+        <span class="stat-pill" id="s-best" style="color:#34d399">🏆 BEST: —</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-cyan" id="btn-flag" style="padding:6px 10px;font-size:12px">🚩 Flag: OFF</button>
+          <select id="diff" class="stat-pill" style="color:#fff;cursor:pointer">
+            <option value="9,9,10">Easy (9×9)</option>
+            <option value="12,12,22">Medium (12×12)</option>
+            <option value="14,14,35">Hard (14×14)</option>
+          </select>
+          <button class="btn btn-primary" id="btn-reset" style="padding:6px 10px;font-size:12px">↻</button>
+        </div>
+      </div>
+      <div id="ms-msg" class="mono" style="text-align:center;font-size:13px;color:#7dd3fc;min-height:20px">Click any tile — your first click is always safe!</div>
+      <div id="grid" class="ms-grid"></div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('💣 MINESWEEPER PRO');
+    const NCOL = ['','#38bdf8','#4ade80','#f87171','#a78bfa','#fbbf24','#2dd4bf','#f472b6','#cbd5e1'];
+    let R=9, C=9, M=10, board=[], first=true, over=false, flagMode=false, secs=0, timer=null;
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('minesweeper', '—');
+
+    function init() {
+      [R, C, M] = document.getElementById('diff').value.split(',').map(Number);
+      board = Array.from({length:R}, () => Array.from({length:C}, () => ({ m:false, o:false, f:false, n:0 })));
+      first = true; over = false; secs = 0; clearInterval(timer);
+      document.getElementById('s-time').textContent = '⏱️ 0s';
+      document.getElementById('ms-msg').textContent = 'Click any tile — right-click (or toggle Flag) to mark mines!';
+      render();
+    }
+
+    function placeMines(sr, sc) {
+      let placed = 0;
+      while (placed < M) {
+        const r = Math.floor(Math.random()*R), c = Math.floor(Math.random()*C);
+        if (board[r][c].m || (Math.abs(r-sr)<=1 && Math.abs(c-sc)<=1)) continue;
+        board[r][c].m = true; placed++;
+      }
+      for (let r=0;r<R;r++) for (let c=0;c<C;c++) {
+        let cnt = 0;
+        for (let dr=-1;dr<=1;dr++) for (let dc=-1;dc<=1;dc++) {
+          if (board[r+dr]?.[c+dc]?.m) cnt++;
+        }
+        board[r][c].n = cnt;
+      }
+      timer = setInterval(() => { secs++; document.getElementById('s-time').textContent = `⏱️ ${secs}s`; }, 1000);
+    }
+
+    function openCell(r, c) {
+      if (over || board[r][c].o || board[r][c].f) return;
+      if (first) { first = false; placeMines(r, c); }
+      const cell = board[r][c];
+      cell.o = true;
+      if (cell.m) {
+        over = true; clearInterval(timer); Arcade.sfxLose();
+        board.flat().forEach(x => { if (x.m) x.o = true; });
+        document.getElementById('ms-msg').textContent = '💥 BOOM! Hit a mine — click ↻ to play again.';
+        render(); return;
+      }
+      if (cell.n === 0) {
+        for (let dr=-1;dr<=1;dr++) for (let dc=-1;dc<=1;dc++) {
+          if (board[r+dr]?.[c+dc] && !board[r+dr][c+dc].o) openCell(r+dr, c+dc);
+        }
+      }
+      const unopen = board.flat().filter(x => !x.o).length;
+      if (unopen === M) {
+        over = true; clearInterval(timer); Arcade.sfxWin();
+        Arcade.saveBest('minesweeper', secs, secs + 's', true);
+        document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('minesweeper');
+        document.getElementById('ms-msg').textContent = `🎉 CLEARED IN ${secs}s!!`;
+      } else Arcade.beep(520, 0.03);
+      render();
+    }
+
+    function render() {
+      const g = document.getElementById('grid');
+      g.style.gridTemplateColumns = `repeat(${C}, 32px)`;
+      const flags = board.flat().filter(x => x.f).length;
+      document.getElementById('s-mines').textContent = `💣 ${M - flags}`;
+      g.innerHTML = '';
+      for (let r=0;r<R;r++) for (let c=0;c<C;c++) {
+        const cell = board[r][c];
+        const b = document.createElement('button');
+        b.className = 'cell' + (cell.o ? ' open' : '') + (cell.o && cell.m ? ' mine' : '');
+        if (cell.o) {
+          b.textContent = cell.m ? '💣' : (cell.n || '');
+          if (cell.n) b.style.color = NCOL[cell.n];
+        } else if (cell.f) b.textContent = '🚩';
+        b.onclick = () => { if (flagMode) { if (!cell.o) { cell.f = !cell.f; render(); } } else openCell(r, c); };
+        b.oncontextmenu = (e) => { e.preventDefault(); if (!cell.o && !over) { cell.f = !cell.f; render(); } };
+        g.appendChild(b);
+      }
+    }
+
+    document.getElementById('btn-flag').onclick = function() { flagMode = !flagMode; this.textContent = `🚩 Flag: ${flagMode ? 'ON' : 'OFF'}`; };
+    document.getElementById('diff').onchange = init;
+    document.getElementById('btn-reset').onclick = init;
+    init();
+  </script>
+</body>
+</html>

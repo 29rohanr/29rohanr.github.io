@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Brick Breaker — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <div class="wrap" style="max-width:620px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-score" style="color:#fde047">SCORE: 0</span>
+        <span class="stat-pill" id="s-lvl" style="color:#38bdf8">LEVEL 1</span>
+        <span class="stat-pill" id="s-lives" style="color:#f45b84">❤️❤️❤️</span>
+        <span class="stat-pill" id="s-best" style="color:#fb923c">🏆 BEST: —</span>
+      </div>
+      <canvas id="cv" class="arcade-canvas" width="540" height="440"></canvas>
+      <div class="controls-hint">Move Mouse / Touch or ← / → to bounce the neon ball &amp; shatter all bricks!</div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('🧱 NEON BRICK BREAKER');
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    const COLORS = ['#f45b84','#fb923c','#fde047','#34d399','#38bdf8'];
+    let padX = 270, padW = 96, bx = 270, by = 360, vx = 3.6, vy = -3.8;
+    let bricks = [], score = 0, lives = 3, lvl = 1, active = false, keys = {};
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('breakout', '0');
+
+    function buildLevel() {
+      bricks = [];
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 9; c++) {
+          bricks.push({ x: 24 + c * 55, y: 46 + r * 26, w: 49, h: 18, c: COLORS[r], alive: true });
+        }
+      }
+      bx = padX; by = 372; vx = (Math.random() < 0.5 ? -1 : 1) * (3.5 + lvl*0.35); vy = -(3.8 + lvl*0.35);
+    }
+
+    function start() { score = 0; lives = 3; lvl = 1; active = true; buildLevel(); Arcade.sfxHit(); }
+
+    function loop() {
+      ctx.fillStyle = '#070f20'; ctx.fillRect(0, 0, cv.width, cv.height);
+      if (active) {
+        if (keys['ArrowLeft'] || keys['a']) padX = Math.max(padW/2, padX - 7);
+        if (keys['ArrowRight'] || keys['d']) padX = Math.min(cv.width - padW/2, padX + 7);
+        bx += vx; by += vy;
+        if (bx < 8 || bx > cv.width - 8) { vx = -vx; Arcade.beep(420, 0.03); }
+        if (by < 8) { vy = -vy; Arcade.beep(420, 0.03); }
+
+        if (by > 384 && by < 402 && Math.abs(bx - padX) < padW/2 + 8 && vy > 0) {
+          vy = -Math.abs(vy);
+          vx = ((bx - padX) / (padW/2)) * 5.2;
+          Arcade.beep(560, 0.05);
+        }
+
+        let remaining = 0;
+        for (const b of bricks) {
+          if (!b.alive) continue;
+          remaining++;
+          ctx.fillStyle = b.c; ctx.fillRect(b.x, b.y, b.w, b.h);
+          if (bx + 7 > b.x && bx - 7 < b.x + b.w && by + 7 > b.y && by - 7 < b.y + b.h) {
+            b.alive = false; vy = -vy; score += 20; Arcade.beep(740, 0.04);
+          }
+        }
+        if (remaining === 0) { lvl++; score += 150; Arcade.sfxWin(); buildLevel(); }
+
+        if (by > cv.height + 12) {
+          lives--; Arcade.sfxLose();
+          if (lives <= 0) {
+            active = false;
+            Arcade.saveBest('breakout', score, score + ' pts');
+            document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('breakout');
+          } else {
+            bx = padX; by = 370; vy = -Math.abs(vy);
+          }
+        }
+
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(padX - padW/2, 392, padW, 12);
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(bx, by, 8, 0, Math.PI*2); ctx.fill();
+        document.getElementById('s-score').textContent = 'SCORE: ' + score;
+        document.getElementById('s-lvl').textContent = 'LEVEL ' + lvl;
+        document.getElementById('s-lives').textContent = '❤️'.repeat(Math.max(0, lives)) || '💀';
+      } else {
+        ctx.fillStyle = 'rgba(5,11,22,0.8)'; ctx.fillRect(100, 155, 340, 125);
+        ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2; ctx.strokeRect(100, 155, 340, 125);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(score ? `FINAL SCORE: ${score}` : 'NEON BRICK BREAKER', 270, 204);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 14px monospace';
+        ctx.fillText('CLICK OR PRESS ENTER TO PLAY!', 270, 244);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', e => { keys[e.key] = true; if (e.key === 'Enter' && !active) start(); });
+    window.addEventListener('keyup', e => { keys[e.key] = false; });
+    cv.addEventListener('pointermove', e => {
+      const r = cv.getBoundingClientRect();
+      padX = Math.max(padW/2, Math.min(cv.width - padW/2, (e.clientX - r.left) * (cv.width / r.width)));
+    });
+    cv.addEventListener('click', () => { if (!active) start(); });
+    loop();
+  </script>
+</body>
+</html>

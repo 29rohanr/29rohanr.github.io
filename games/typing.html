@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Speed Type Blitz — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .prompt-box { padding: 18px; border-radius: 12px; background: #091326; border: 1.5px solid #264268; font-family: var(--font-mono); font-size: 18px; line-height: 1.8; margin-bottom: 14px; user-select: none; }
+    .ch-ok { color: #4ade80; } .ch-bad { color: #f87171; background: rgba(239,68,68,0.22); } .ch-cur { background: #38bdf8; color: #050a14; } .ch-rem { color: #64748b; }
+    .type-in { width: 100%; padding: 12px 14px; border-radius: 10px; border: 2px solid #38bdf8; background: #0b162c; color: #fff; font-family: var(--font-mono); font-size: 16px; outline: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:740px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-time" style="color:#fde047">⏱️ 30s</span>
+        <span class="stat-pill" id="s-wpm" style="color:#38bdf8">WPM: 0</span>
+        <span class="stat-pill" id="s-acc" style="color:#4ade80">ACC: 100%</span>
+        <span class="stat-pill" id="s-best" style="color:#f45b84">🏆 BEST: —</span>
+      </div>
+      <div id="prompt" class="prompt-box"></div>
+      <input id="inp" class="type-in" placeholder="Start typing the words above to begin the 30s sprint..." autocomplete="off" spellcheck="false" />
+      <div style="text-align:center;margin-top:14px">
+        <button class="btn btn-cyan" id="btn-reset">↻ New Sprint</button>
+      </div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('⌨️ SPEED TYPE BLITZ');
+    const WORDS = 'galaxy rocket neon orbit planet comet laser pixel turbo arcade trivia zenith starlight aurora cloud bright spark drift speed chess puzzle trophy cosmic flash silver golden thunder ocean river mountain forest island desert glacier volcano canyon compass lantern crystal'.split(' ');
+    let target = '', started = false, timeLeft = 30, timer = null, done = false;
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('typing', '0 WPM');
+    const pEl = document.getElementById('prompt'), inp = document.getElementById('inp');
+
+    function reset() {
+      target = Array.from({length: 42}, () => WORDS[Math.floor(Math.random()*WORDS.length)]).join(' ');
+      started = false; done = false; timeLeft = 30; clearInterval(timer);
+      inp.value = ''; inp.disabled = false; inp.focus();
+      document.getElementById('s-time').textContent = '⏱️ 30s';
+      document.getElementById('s-wpm').textContent = 'WPM: 0';
+      document.getElementById('s-acc').textContent = 'ACC: 100%';
+      render();
+    }
+
+    function render() {
+      const val = inp.value;
+      let html = '', ok = 0;
+      for (let i = 0; i < target.length; i++) {
+        const ch = target[i];
+        if (i < val.length) {
+          if (val[i] === ch) { ok++; html += `<span class="ch-ok">${ch}</span>`; }
+          else html += `<span class="ch-bad">${ch}</span>`;
+        } else if (i === val.length) html += `<span class="ch-cur">${ch}</span>`;
+        else html += `<span class="ch-rem">${ch}</span>`;
+      }
+      pEl.innerHTML = html;
+      const elapsedMin = Math.max(1/60, (30 - timeLeft) / 60);
+      const wpm = Math.round((ok / 5) / elapsedMin);
+      const acc = val.length ? Math.round((ok / val.length) * 100) : 100;
+      document.getElementById('s-wpm').textContent = `WPM: ${wpm}`;
+      document.getElementById('s-acc').textContent = `ACC: ${acc}%`;
+      return wpm;
+    }
+
+    inp.addEventListener('input', () => {
+      if (done) return;
+      if (!started) {
+        started = true;
+        timer = setInterval(() => {
+          timeLeft--;
+          document.getElementById('s-time').textContent = `⏱️ ${timeLeft}s`;
+          const wpm = render();
+          if (timeLeft <= 0) {
+            clearInterval(timer); done = true; inp.disabled = true;
+            Arcade.saveBest('typing', wpm, wpm + ' WPM');
+            document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('typing');
+            Arcade.sfxWin();
+          }
+        }, 1000);
+      }
+      render();
+    });
+
+    document.getElementById('btn-reset').onclick = reset;
+    reset();
+  </script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Capital Blitz — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .country-box { text-align: center; padding: 26px 16px; border-radius: 14px; background: #091326; border: 2px solid #34d399; margin-bottom: 16px; }
+    .country-name { font-family: var(--font-pixel); font-size: clamp(22px, 4vw, 34px); color: #fff; margin-top: 6px; }
+    .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width:520px){ .opts { grid-template-columns: 1fr; } }
+    .opt { padding: 14px; border-radius: 10px; border: 1.5px solid #264266; background: #0e1c36; color: #fff; font-family: var(--font-mono); font-size: 14px; font-weight: 800; cursor: pointer; }
+    .opt:hover { border-color: #34d399; }
+    .opt.ok { background: rgba(34,197,94,0.3); border-color: #22c55e; }
+    .opt.bad { background: rgba(239,68,68,0.3); border-color: #ef4444; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-time" style="color:#fde047">⏱️ 60s</span>
+        <span class="stat-pill" id="s-score" style="color:#34d399">SCORE: 0</span>
+        <span class="stat-pill" id="s-streak" style="color:#f45b84">🔥 STREAK: 0</span>
+        <span class="stat-pill" id="s-best" style="color:#7dd3fc">🏆 BEST: —</span>
+      </div>
+      <div id="stage">
+        <div class="country-box">
+          <div class="mono" style="font-size:11.5px;color:#34d399;font-weight:800">WHAT IS THE CAPITAL OF</div>
+          <div class="country-name" id="country">Ready?</div>
+        </div>
+        <div class="opts" id="opts"></div>
+      </div>
+      <div style="text-align:center;margin-top:16px">
+        <button class="btn btn-primary" id="btn-start">START 60s BLITZ ↑</button>
+      </div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('🗺️ CAPITAL BLITZ');
+    const PAIRS = [
+      ['France','Paris'],['Japan','Tokyo'],['Brazil','Brasilia'],['Australia','Canberra'],['Canada','Ottawa'],
+      ['India','New Delhi'],['Egypt','Cairo'],['Italy','Rome'],['Germany','Berlin'],['Spain','Madrid'],
+      ['Argentina','Buenos Aires'],['South Korea','Seoul'],['Thailand','Bangkok'],['Turkey','Ankara'],['Kenya','Nairobi'],
+      ['Peru','Lima'],['Chile','Santiago'],['Norway','Oslo'],['Sweden','Stockholm'],['Finland','Helsinki'],
+      ['Poland','Warsaw'],['Greece','Athens'],['Portugal','Lisbon'],['Ireland','Dublin'],['Iceland','Reykjavik'],
+      ['Vietnam','Hanoi'],['Indonesia','Jakarta'],['Malaysia','Kuala Lumpur'],['Philippines','Manila'],['New Zealand','Wellington'],
+      ['Morocco','Rabat'],['Nigeria','Abuja'],['Ethiopia','Addis Ababa'],['Colombia','Bogota'],['Mexico','Mexico City'],
+      ['Switzerland','Bern'],['Austria','Vienna'],['Czechia','Prague'],['Hungary','Budapest'],['Romania','Bucharest'],
+      ['Ukraine','Kyiv'],['Saudi Arabia','Riyadh'],['Qatar','Doha'],['Nepal','Kathmandu'],['Sri Lanka','Colombo'],
+      ['Kazakhstan','Astana'],['Mongolia','Ulaanbaatar'],['Bhutan','Thimphu'],['Cuba','Havana'],['Jamaica','Kingston'],
+      ['Ghana','Accra'],['Tanzania','Dodoma'],['Croatia','Zagreb'],['Denmark','Copenhagen'],['Belgium','Brussels']
+    ];
+    let score = 0, streak = 0, timeLeft = 60, timer = null, active = false, cur = null;
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('capitals', '0');
+
+    function nextQ() {
+      cur = PAIRS[Math.floor(Math.random() * PAIRS.length)];
+      document.getElementById('country').textContent = cur[0];
+      const decoys = PAIRS.filter(p => p[1] !== cur[1]).sort(() => Math.random()-0.5).slice(0,3).map(p => p[1]);
+      const choices = [cur[1], ...decoys].sort(() => Math.random()-0.5);
+      const opts = document.getElementById('opts');
+      opts.innerHTML = choices.map(c => `<button class="opt">${c}</button>`).join('');
+      opts.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+        if (!active) return;
+        if (b.textContent === cur[1]) {
+          streak++; score += 10 + Math.min(20, streak * 2);
+          b.classList.add('ok'); Arcade.sfxHit();
+        } else {
+          streak = 0; b.classList.add('bad'); Arcade.beep(200, 0.1, 'sawtooth');
+        }
+        document.getElementById('s-score').textContent = 'SCORE: ' + score;
+        document.getElementById('s-streak').textContent = '🔥 STREAK: ' + streak;
+        setTimeout(() => { if (active) nextQ(); }, 180);
+      });
+    }
+
+    document.getElementById('btn-start').onclick = () => {
+      score = 0; streak = 0; timeLeft = 60; active = true;
+      document.getElementById('btn-start').style.display = 'none';
+      document.getElementById('s-score').textContent = 'SCORE: 0';
+      document.getElementById('s-streak').textContent = '🔥 STREAK: 0';
+      document.getElementById('s-time').textContent = '⏱️ 60s';
+      nextQ();
+      clearInterval(timer);
+      timer = setInterval(() => {
+        timeLeft--;
+        document.getElementById('s-time').textContent = `⏱️ ${timeLeft}s`;
+        if (timeLeft <= 0) {
+          clearInterval(timer); active = false;
+          Arcade.saveBest('capitals', score, score + ' pts');
+          document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('capitals');
+          document.getElementById('country').textContent = `TIME UP! SCORE: ${score}`;
+          document.getElementById('opts').innerHTML = '';
+          document.getElementById('btn-start').textContent = '↻ PLAY AGAIN';
+          document.getElementById('btn-start').style.display = 'inline-block';
+          Arcade.sfxWin();
+        }
+      }, 1000);
+    };
+  </script>
+</body>
+</html>

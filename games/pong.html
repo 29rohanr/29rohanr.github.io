@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cyber Pong — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <div class="wrap" style="max-width:680px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-p1" style="color:#38bdf8">P1: 0</span>
+        <span class="stat-pill" id="s-p2" style="color:#f45b84">AI: 0</span>
+        <button class="btn btn-cyan" id="btn-mode" style="padding:6px 12px;font-size:12px">Mode: 1P vs AI</button>
+      </div>
+      <canvas id="cv" class="arcade-canvas" width="600" height="380"></canvas>
+      <div class="controls-hint">1P: W/S or ↑/↓ (or Mouse) · 2P: Left = W/S, Right = ↑/↓ · First to 7 wins!</div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('🏓 CYBER PONG');
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    let twoP = false, p1 = 150, p2 = 150, s1 = 0, s2 = 0, bx = 300, by = 190, vx = 4.5, vy = 2.8, keys = {}, active = false, winner = '';
+
+    function serve(dir = 1) { bx = 300; by = 190; vx = 4.6 * dir; vy = (Math.random()*4 - 2); }
+    function start() { s1 = 0; s2 = 0; p1 = 150; p2 = 150; winner = ''; active = true; serve(1); Arcade.sfxHit(); }
+
+    function loop() {
+      ctx.fillStyle = '#070f20'; ctx.fillRect(0, 0, 600, 380);
+      ctx.strokeStyle = 'rgba(56,189,248,0.22)'; ctx.setLineDash([8, 10]);
+      ctx.beginPath(); ctx.moveTo(300, 0); ctx.lineTo(300, 380); ctx.stroke(); ctx.setLineDash([]);
+
+      if (active) {
+        if (keys['w'] || keys['W'] || (!twoP && keys['ArrowUp'])) p1 = Math.max(0, p1 - 6);
+        if (keys['s'] || keys['S'] || (!twoP && keys['ArrowDown'])) p1 = Math.min(300, p1 + 6);
+        if (twoP) {
+          if (keys['ArrowUp']) p2 = Math.max(0, p2 - 6);
+          if (keys['ArrowDown']) p2 = Math.min(300, p2 + 6);
+        } else {
+          const target = by - 40;
+          p2 += Math.max(-4.3, Math.min(4.3, target - p2));
+          p2 = Math.max(0, Math.min(300, p2));
+        }
+
+        bx += vx; by += vy;
+        if (by < 8 || by > 372) { vy = -vy; Arcade.beep(420, 0.03); }
+        if (bx < 28 && bx > 14 && by > p1 - 6 && by < p1 + 86 && vx < 0) {
+          vx = Math.min(9.5, -vx * 1.06); vy += ((by - (p1 + 40)) / 40) * 2.5; Arcade.beep(620, 0.04);
+        }
+        if (bx > 572 && bx < 586 && by > p2 - 6 && by < p2 + 86 && vx > 0) {
+          vx = Math.max(-9.5, -vx * 1.06); vy += ((by - (p2 + 40)) / 40) * 2.5; Arcade.beep(520, 0.04);
+        }
+
+        if (bx < 0) { s2++; Arcade.beep(220, 0.12, 'sawtooth'); if (s2 >= 7) { active = false; winner = twoP ? 'PLAYER 2 WINS!' : 'AI WINS!'; } else serve(1); }
+        if (bx > 600) { s1++; Arcade.sfxWin(); if (s1 >= 7) { active = false; winner = 'PLAYER 1 WINS!'; Arcade.saveBest('pong', s1, 'Won 7-' + s2); } else serve(-1); }
+
+        document.getElementById('s-p1').textContent = 'P1: ' + s1;
+        document.getElementById('s-p2').textContent = (twoP ? 'P2: ' : 'AI: ') + s2;
+      }
+
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(14, p1, 12, 80);
+      ctx.fillStyle = '#f45b84'; ctx.fillRect(574, p2, 12, 80);
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(bx, by, 8, 0, Math.PI*2); ctx.fill();
+
+      if (!active) {
+        ctx.fillStyle = 'rgba(5,11,22,0.8)'; ctx.fillRect(130, 125, 340, 125);
+        ctx.strokeStyle = '#f45b84'; ctx.lineWidth = 2; ctx.strokeRect(130, 125, 340, 125);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(winner || 'CYBER PONG', 300, 175);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 13px monospace';
+        ctx.fillText('CLICK OR PRESS ENTER TO PLAY!', 300, 214);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', e => { keys[e.key] = true; if (e.key === 'Enter' && !active) start(); });
+    window.addEventListener('keyup', e => { keys[e.key] = false; });
+    cv.addEventListener('pointermove', e => {
+      if (twoP) return;
+      const r = cv.getBoundingClientRect();
+      p1 = Math.max(0, Math.min(300, (e.clientY - r.top) * (380 / r.height) - 40));
+    });
+    cv.onclick = () => { if (!active) start(); };
+    document.getElementById('btn-mode').onclick = function() {
+      twoP = !twoP; this.textContent = twoP ? 'Mode: 2P Local' : 'Mode: 1P vs AI'; start();
+    };
+    loop();
+  </script>
+</body>
+</html>

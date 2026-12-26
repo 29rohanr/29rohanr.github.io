@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sky Flap — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <div class="wrap" style="max-width:480px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-score" style="color:#fde047">SCORE: 0</span>
+        <span class="stat-pill" id="s-best" style="color:#38bdf8">🏆 BEST: —</span>
+      </div>
+      <canvas id="cv" class="arcade-canvas" width="400" height="520"></canvas>
+      <div class="controls-hint">SPACE or Tap/Click anywhere to flap through aurora pillars!</div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('🐦 SKY FLAP');
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    let by = 240, vy = 0, pipes = [], score = 0, state = 'ready', t = 0;
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('skyflap', '0');
+
+    function flap() {
+      if (state === 'over') { by = 240; vy = 0; pipes = []; score = 0; state = 'play'; }
+      else if (state === 'ready') state = 'play';
+      vy = -7.2; Arcade.beep(580, 0.05);
+    }
+
+    function loop() {
+      t++;
+      const grad = ctx.createLinearGradient(0, 0, 0, cv.height);
+      grad.addColorStop(0, '#1e1b4b'); grad.addColorStop(1, '#091326');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, cv.width, cv.height);
+
+      if (state === 'play') {
+        vy += 0.36; by += vy;
+        if (t % 95 === 0) {
+          const gapY = 95 + Math.random() * 250;
+          pipes.push({ x: 430, gapY, gap: 132, passed: false });
+        }
+        for (let i = pipes.length - 1; i >= 0; i--) {
+          const p = pipes[i]; p.x -= 2.7;
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(p.x, 0, 54, p.gapY);
+          ctx.fillRect(p.x, p.gapY + p.gap, 54, cv.height - p.gapY - p.gap);
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(p.x - 3, p.gapY - 12, 60, 12);
+          ctx.fillRect(p.x - 3, p.gapY + p.gap, 60, 12);
+
+          if (!p.passed && p.x + 54 < 110) {
+            p.passed = true; score++; Arcade.beep(880, 0.06);
+            document.getElementById('s-score').textContent = 'SCORE: ' + score;
+          }
+          if (110 + 13 > p.x && 110 - 13 < p.x + 54 && (by - 13 < p.gapY || by + 13 > p.gapY + p.gap)) {
+            state = 'over'; Arcade.sfxLose();
+            Arcade.saveBest('skyflap', score, score + ' pts');
+            document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('skyflap');
+          }
+          if (p.x < -70) pipes.splice(i, 1);
+        }
+        if (by > cv.height - 14 || by < 14) {
+          state = 'over'; Arcade.sfxLose();
+          Arcade.saveBest('skyflap', score, score + ' pts');
+          document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('skyflap');
+        }
+      }
+
+      // Bird
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(110, by, 14, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#f45b84'; ctx.fillRect(120, by-3, 9, 6);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(114, by-7, 4, 4);
+
+      if (state !== 'play') {
+        ctx.fillStyle = 'rgba(5,11,22,0.72)'; ctx.fillRect(55, 195, 290, 115);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(55, 195, 290, 115);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(state === 'over' ? `SCORE: ${score}` : 'SKY FLAP', 200, 240);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 13px monospace';
+        ctx.fillText('TAP OR PRESS SPACE TO FLAP!', 200, 275);
+      }
+      requestAnimationFrame(loop);
+    }
+    window.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); flap(); } });
+    cv.addEventListener('pointerdown', flap);
+    loop();
+  </script>
+</body>
+</html>

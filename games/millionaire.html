@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Who Wants to Be a Millionaire — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .mil-grid { display: grid; grid-template-columns: 1.55fr 0.7fr; gap: 16px; }
+    @media (max-width: 760px) { .mil-grid { grid-template-columns: 1fr; } }
+    .ladder { display: flex; flex-direction: column-reverse; gap: 4px; background: #081229; padding: 12px; border-radius: 12px; border: 1px solid #1e3a6e; }
+    .step { display: flex; justify-content: space-between; padding: 4px 10px; border-radius: 6px; font-family: var(--font-mono); font-size: 11.5px; color: #94a3b8; }
+    .step.safe { color: #fde047; font-weight: 800; }
+    .step.done { color: #34d399; }
+    .step.curr { background: linear-gradient(90deg, #0284c7, #38bdf8); color: #fff; font-weight: 800; }
+    .lifelines { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .ll-btn { padding: 7px 11px; border-radius: 999px; border: 1.5px solid #38bdf8; background: rgba(56,189,248,0.14); color: #7dd3fc; font-family: var(--font-mono); font-size: 11.5px; font-weight: 800; cursor: pointer; }
+    .ll-btn:disabled { opacity: 0.3; text-decoration: line-through; cursor: default; }
+    .q-box { background: linear-gradient(180deg, #0f1e45, #09132b); border: 2px solid #38bdf8; border-radius: 14px; padding: 18px; margin-bottom: 14px; text-align: center; }
+    .q-num { font-size: 11.5px; color: #7dd3fc; font-weight: 800; margin-bottom: 6px; }
+    .q-text { font-size: 17px; font-weight: 700; line-height: 1.45; }
+    .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 540px) { .opts { grid-template-columns: 1fr; } }
+    .opt-btn { text-align: left; padding: 13px 14px; border-radius: 10px; border: 1.5px solid #264880; background: #0c1936; color: #fff; font-family: var(--font-mono); font-size: 13px; font-weight: 700; cursor: pointer; }
+    .opt-btn:hover:not(:disabled) { border-color: #38bdf8; background: rgba(56,189,248,0.18); }
+    .opt-btn.correct { background: rgba(34,197,94,0.28); border-color: #22c55e; color: #86efac; }
+    .opt-btn.wrong { background: rgba(239,68,68,0.28); border-color: #ef4444; color: #fecaca; }
+    .opt-btn.eliminated { opacity: 0.2; pointer-events: none; }
+    .banner { margin: 12px 0; padding: 12px; border-radius: 10px; background: rgba(253,224,71,0.12); border: 1px solid #fde047; font-family: var(--font-mono); font-size: 12.5px; color: #fef08a; display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:960px">
+    <div class="panel">
+      <div class="mil-grid">
+        <div>
+          <div class="lifelines">
+            <button class="ll-btn" id="ll-50">✂️ 50:50</button>
+            <button class="ll-btn" id="ll-aud">📊 Ask Audience</button>
+            <button class="ll-btn" id="ll-phone">📞 Phone a Friend</button>
+            <button class="ll-btn" id="ll-switch">🔄 Switch Question</button>
+          </div>
+          <div class="q-box">
+            <div class="q-num mono" id="q-num">QUESTION 1 · $100</div>
+            <div class="q-text" id="q-text">Loading...</div>
+          </div>
+          <div id="banner" class="banner"></div>
+          <div class="opts" id="opts"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px;flex-wrap:wrap">
+            <span class="stat-pill" id="safe-pill">🛡️ Milestone: $0</span>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-ghost" id="btn-walk">💼 Walk Away</button>
+              <button class="btn btn-cyan" id="btn-restart" style="display:none">↻ Play Again</button>
+            </div>
+          </div>
+        </div>
+        <div class="ladder" id="ladder"></div>
+      </div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('💵 WHO WANTS TO BE A MILLIONAIRE');
+    const PRIZES = ['$100','$200','$300','$500','$1,000','$2,000','$4,000','$8,000','$16,000','$32,000','$64,000','$125,000','$250,000','$500,000','$1,000,000'];
+    const SAFE = new Set([4, 9]);
+    const BANK = [
+      { q: 'How many continents are there on Earth?', o: ['5','6','7','8'], a: 2 },
+      { q: 'What is the hardest naturally occurring mineral?', o: ['Quartz','Topaz','Diamond','Emerald'], a: 2 },
+      { q: 'Which ocean is the largest on Earth?', o: ['Atlantic','Indian','Arctic','Pacific'], a: 3 },
+      { q: 'Who painted the "Mona Lisa"?', o: ['Michelangelo','Leonardo da Vinci','Raphael','Rembrandt'], a: 1 },
+      { q: 'What gas do plants primarily absorb from the atmosphere?', o: ['Oxygen','Nitrogen','Carbon Dioxide','Argon'], a: 2 },
+      { q: 'Which country gifted the Statue of Liberty to the United States?', o: ['United Kingdom','Spain','France','Italy'], a: 2 },
+      { q: 'What is the smallest country in the world by land area?', o: ['Monaco','San Marino','Vatican City','Liechtenstein'], a: 2 },
+      { q: 'Which element has the atomic number 79?', o: ['Silver','Gold','Platinum','Mercury'], a: 1 },
+      { q: 'In Greek mythology, who was the goddess of wisdom?', o: ['Hera','Artemis','Athena','Aphrodite'], a: 2 },
+      { q: 'Which scientist formulated the three laws of motion?', o: ['Albert Einstein','Galileo Galilei','Isaac Newton','Nikola Tesla'], a: 2 },
+      { q: 'What is the only letter that does NOT appear in any US state name?', o: ['X','Z','Q','J'], a: 2 },
+      { q: 'Which composer wrote the "Moonlight Sonata"?', o: ['Mozart','Beethoven','Chopin','Bach'], a: 1 },
+      { q: 'In what year did the Berlin Wall fall?', o: ['1987','1989','1991','1993'], a: 1 },
+      { q: 'Which strait separates Europe from Africa at its narrowest point?', o: ['Bosphorus','Strait of Hormuz','Strait of Gibraltar','Strait of Malacca'], a: 2 },
+      { q: 'Which mathematician proved Fermat’s Last Theorem in 1994?', o: ['Terence Tao','Andrew Wiles','Grigori Perelman','John Nash'], a: 1 }
+    ];
+    const BACKUP = { q: 'Which African country is completely surrounded by South Africa?', o: ['Eswatini','Lesotho','Botswana','Namibia'], a: 1 };
+
+    let idx = 0, locked = false, used = {}, curQ = BANK[0];
+
+    function safeVal() { return idx > 9 ? PRIZES[9] : (idx > 4 ? PRIZES[4] : '$0'); }
+    function showBanner(m) { const b = document.getElementById('banner'); b.textContent = m; b.style.display = 'block'; }
+
+    function renderLadder() {
+      document.getElementById('ladder').innerHTML = PRIZES.map((p, i) => {
+        const cls = i === idx ? 'curr' : (i < idx ? 'done' : (SAFE.has(i) ? 'safe' : ''));
+        return `<div class="step ${cls}"><span>${i + 1}</span><span>${p}</span></div>`;
+      }).join('');
+    }
+
+    function loadQ(override) {
+      locked = false; curQ = override || BANK[idx];
+      document.getElementById('q-num').textContent = `QUESTION ${idx + 1} OF 15 · FOR ${PRIZES[idx]}`;
+      document.getElementById('q-text').textContent = curQ.q;
+      document.getElementById('safe-pill').textContent = `🛡️ Milestone: ${safeVal()}`;
+      document.getElementById('banner').style.display = 'none';
+      const L = ['A','B','C','D'];
+      const opts = document.getElementById('opts');
+      opts.innerHTML = curQ.o.map((t, i) => `<button class="opt-btn" data-i="${i}"><span style="color:#7dd3fc">${L[i]}:</span> ${t}</button>`).join('');
+      opts.querySelectorAll('.opt-btn').forEach(b => b.addEventListener('click', () => pick(Number(b.dataset.i), b)));
+      renderLadder();
+    }
+
+    function pick(i, btn) {
+      if (locked) return;
+      locked = true;
+      if (i === curQ.a) {
+        btn.classList.add('correct'); Arcade.sfxWin();
+        Arcade.saveBest('millionaire', idx + 1, PRIZES[idx]);
+        if (idx === 14) end(`🎉 MILLIONAIRE!! You won ${PRIZES[14]}!!`);
+        else setTimeout(() => { idx++; loadQ(); }, 1050);
+      } else {
+        btn.classList.add('wrong');
+        document.querySelector(`.opt-btn[data-i="${curQ.a}"]`)?.classList.add('correct');
+        Arcade.sfxLose();
+        end(`Incorrect! The answer was ${curQ.o[curQ.a]}. You leave with ${safeVal()}.`);
+      }
+    }
+
+    function end(m) {
+      locked = true; showBanner(m);
+      document.getElementById('btn-restart').style.display = 'inline-block';
+      document.getElementById('btn-walk').style.display = 'none';
+    }
+
+    document.getElementById('ll-50').onclick = function() {
+      if (locked || used.f) return; used.f = true; this.disabled = true;
+      [0,1,2,3].filter(x => x !== curQ.a).sort(() => Math.random()-0.5).slice(0,2)
+        .forEach(w => document.querySelector(`.opt-btn[data-i="${w}"]`)?.classList.add('eliminated'));
+      Arcade.sfxHit();
+    };
+    document.getElementById('ll-aud').onclick = function() {
+      if (locked || used.a) return; used.a = true; this.disabled = true;
+      const pcts = [0,0,0,0]; pcts[curQ.a] = 58 + Math.floor(Math.random()*22);
+      let rem = 100 - pcts[curQ.a];
+      [0,1,2,3].filter(x => x !== curQ.a).forEach((w,k) => { const v = k===2?rem:Math.floor(Math.random()*(rem+1)); pcts[w]=v; rem-=v; });
+      showBanner('📊 Audience: ' + pcts.map((p,k) => `${['A','B','C','D'][k]} ${p}%`).join(' | '));
+      Arcade.sfxHit();
+    };
+    document.getElementById('ll-phone').onclick = function() {
+      if (locked || used.p) return; used.p = true; this.disabled = true;
+      showBanner(`📞 Friend: "Pretty confident it's ${['A','B','C','D'][curQ.a]} — ${curQ.o[curQ.a]}!"`);
+      Arcade.sfxHit();
+    };
+    document.getElementById('ll-switch').onclick = function() {
+      if (locked || used.s) return; used.s = true; this.disabled = true;
+      loadQ(BACKUP); showBanner('🔄 Question switched!'); Arcade.sfxHit();
+    };
+    document.getElementById('btn-walk').onclick = () => {
+      const won = idx > 0 ? PRIZES[idx-1] : '$0';
+      if (idx > 0) Arcade.saveBest('millionaire', idx, won);
+      end(`💼 You walked away with ${won}!`);
+    };
+    document.getElementById('btn-restart').onclick = () => {
+      idx = 0; used = {};
+      ['ll-50','ll-aud','ll-phone','ll-switch'].forEach(id => document.getElementById(id).disabled = false);
+      document.getElementById('btn-restart').style.display = 'none';
+      document.getElementById('btn-walk').style.display = 'inline-block';
+      loadQ();
+    };
+    loadQ();
+  </script>
+</body>
+</html>

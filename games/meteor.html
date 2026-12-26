@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Whack-a-Meteor — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .holes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 390px; margin: 16px auto; }
+    .hole { aspect-ratio: 1; border-radius: 16px; border: 2px solid #264268; background: radial-gradient(circle, #101f3d, #070f20); display: flex; align-items: center; justify-content: center; font-size: 46px; cursor: pointer; user-select: none; transition: transform 0.08s; }
+    .hole:active { transform: scale(0.94); }
+    .hole.active-m { border-color: #fb923c; background: rgba(251,146,60,0.18); }
+    .hole.active-s { border-color: #fde047; background: rgba(253,224,71,0.22); }
+    .hole.active-b { border-color: #ef4444; background: rgba(239,68,68,0.22); }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:500px">
+    <div class="panel" style="text-align:center">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-time" style="color:#fde047">⏱️ 45s</span>
+        <span class="stat-pill" id="s-score" style="color:#fb923c">SCORE: 0</span>
+        <span class="stat-pill" id="s-best" style="color:#7dd3fc">🏆 BEST: —</span>
+      </div>
+      <div class="mono" style="font-size:12px;color:#94a3b8">Smash ☄️ (+10) &amp; 🌟 (+30) · Avoid 💣 (-25)!</div>
+      <div class="holes" id="holes"></div>
+      <button class="btn btn-primary" id="btn-start">START 45s FRENZY!</button>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('🔨 WHACK-A-METEOR');
+    const holesEl = document.getElementById('holes');
+    let cells = [], score = 0, timeLeft = 45, active = false, tTimer = null, sTimer = null;
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('meteor', '0');
+
+    for (let i = 0; i < 9; i++) {
+      const b = document.createElement('button');
+      b.className = 'hole';
+      b.onclick = () => whack(i);
+      holesEl.appendChild(b);
+      cells.push({ el: b, type: null, hide: null });
+    }
+
+    function clearCell(i) {
+      cells[i].type = null;
+      cells[i].el.textContent = '';
+      cells[i].el.className = 'hole';
+    }
+
+    function spawn() {
+      if (!active) return;
+      const free = cells.map((c,i) => c.type ? -1 : i).filter(i => i >= 0);
+      if (free.length) {
+        const i = free[Math.floor(Math.random()*free.length)];
+        const r = Math.random();
+        const type = r < 0.16 ? 'b' : (r < 0.34 ? 's' : 'm');
+        cells[i].type = type;
+        cells[i].el.textContent = type === 'm' ? '☄️' : (type === 's' ? '🌟' : '💣');
+        cells[i].el.className = 'hole active-' + type;
+        cells[i].hide = setTimeout(() => clearCell(i), Math.max(520, 1050 - (45 - timeLeft) * 10));
+      }
+      sTimer = setTimeout(spawn, Math.max(300, 680 - (45 - timeLeft) * 8));
+    }
+
+    function whack(i) {
+      if (!active || !cells[i].type) return;
+      clearTimeout(cells[i].hide);
+      const t = cells[i].type;
+      clearCell(i);
+      if (t === 'm') { score += 10; Arcade.beep(620, 0.05); }
+      else if (t === 's') { score += 30; Arcade.sfxWin(); }
+      else { score = Math.max(0, score - 25); Arcade.sfxLose(); }
+      document.getElementById('s-score').textContent = 'SCORE: ' + score;
+    }
+
+    document.getElementById('btn-start').onclick = () => {
+      score = 0; timeLeft = 45; active = true;
+      cells.forEach((_, i) => clearCell(i));
+      document.getElementById('s-score').textContent = 'SCORE: 0';
+      document.getElementById('s-time').textContent = '⏱️ 45s';
+      document.getElementById('btn-start').style.display = 'none';
+      spawn();
+      clearInterval(tTimer);
+      tTimer = setInterval(() => {
+        timeLeft--;
+        document.getElementById('s-time').textContent = `⏱️ ${timeLeft}s`;
+        if (timeLeft <= 0) {
+          clearInterval(tTimer); clearTimeout(sTimer); active = false;
+          cells.forEach((_, i) => clearCell(i));
+          Arcade.saveBest('meteor', score, score + ' pts');
+          document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('meteor');
+          document.getElementById('btn-start').textContent = `↻ SCORE: ${score} — PLAY AGAIN`;
+          document.getElementById('btn-start').style.display = 'inline-block';
+          Arcade.sfxWin();
+        }
+      }, 1000);
+    };
+  </script>
+</body>
+</html>

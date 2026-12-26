@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simon Pulse — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .pads { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 340px; margin: 18px auto; }
+    .pad { aspect-ratio: 1; border-radius: 18px; border: 3px solid rgba(255,255,255,0.2); cursor: pointer; opacity: 0.65; transition: all 0.1s; }
+    .pad.lit { opacity: 1; transform: scale(1.04); box-shadow: 0 0 32px currentColor; }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:480px">
+    <div class="panel" style="text-align:center">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-round" style="color:#fde047">ROUND: 0</span>
+        <span class="stat-pill" id="s-best" style="color:#c084fc">🏆 BEST: —</span>
+      </div>
+      <div id="status" class="mono" style="font-size:13.5px;color:#7dd3fc">Press START to watch the neon pattern!</div>
+      <div class="pads">
+        <button class="pad" data-i="0" style="background:#22c55e;color:#22c55e"></button>
+        <button class="pad" data-i="1" style="background:#ef4444;color:#ef4444"></button>
+        <button class="pad" data-i="2" style="background:#eab308;color:#eab308"></button>
+        <button class="pad" data-i="3" style="background:#38bdf8;color:#38bdf8"></button>
+      </div>
+      <button class="btn btn-primary" id="btn-start">START SIMON PULSE</button>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('🧠 SIMON PULSE');
+    const FREQ = [330, 440, 554, 659];
+    const pads = [...document.querySelectorAll('.pad')];
+    let seq = [], step = 0, playing = false, accepting = false;
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('simon', '0');
+
+    function flash(i, ms = 320) {
+      pads[i].classList.add('lit'); Arcade.beep(FREQ[i], ms/1000, 'sine', 0.16);
+      setTimeout(() => pads[i].classList.remove('lit'), ms);
+    }
+
+    async function nextRound() {
+      accepting = false; step = 0;
+      seq.push(Math.floor(Math.random()*4));
+      document.getElementById('s-round').textContent = 'ROUND: ' + seq.length;
+      document.getElementById('status').textContent = '👀 Watch carefully...';
+      const delay = Math.max(240, 540 - seq.length * 22);
+      for (const i of seq) {
+        await new Promise(r => setTimeout(r, delay));
+        flash(i, Math.max(180, delay - 120));
+      }
+      await new Promise(r => setTimeout(r, 300));
+      accepting = true;
+      document.getElementById('status').textContent = '👆 Your turn — repeat the sequence!';
+    }
+
+    pads.forEach(p => p.onclick = () => {
+      if (!accepting) return;
+      const i = Number(p.dataset.i);
+      flash(i, 200);
+      if (i !== seq[step]) {
+        accepting = false; playing = false; Arcade.sfxLose();
+        const bestScore = seq.length - 1;
+        Arcade.saveBest('simon', bestScore, 'Round ' + bestScore);
+        document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('simon');
+        document.getElementById('status').textContent = `❌ Oops! You reached Round ${bestScore}. Press START to retry!`;
+        document.getElementById('btn-start').style.display = 'inline-block';
+        return;
+      }
+      step++;
+      if (step === seq.length) {
+        accepting = false;
+        Arcade.saveBest('simon', seq.length, 'Round ' + seq.length);
+        document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('simon');
+        setTimeout(nextRound, 550);
+      }
+    });
+
+    document.getElementById('btn-start').onclick = () => {
+      seq = []; playing = true;
+      document.getElementById('btn-start').style.display = 'none';
+      nextRound();
+    };
+  </script>
+</body>
+</html>

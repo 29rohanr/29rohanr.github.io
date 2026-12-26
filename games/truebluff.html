@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>True or Bluff — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .fact-card { padding: 26px 20px; border-radius: 14px; background: #091326; border: 2px solid #f472b6; text-align: center; margin-bottom: 16px; }
+    .fact-text { font-size: 19px; font-weight: 700; line-height: 1.5; }
+    .choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .c-btn { padding: 16px; border-radius: 12px; font-family: var(--font-mono); font-size: 16px; font-weight: 800; cursor: pointer; border: 2px solid; }
+    .c-true { background: rgba(34,197,94,0.16); border-color: #22c55e; color: #86efac; }
+    .c-bluff { background: rgba(239,68,68,0.16); border-color: #ef4444; color: #fecaca; }
+    .exp { margin-top: 14px; padding: 12px; border-radius: 10px; background: #101d38; font-size: 13px; color: #cbd5e1; line-height: 1.5; display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="hearts">❤️❤️❤️</span>
+        <span class="stat-pill" id="score" style="color:#fde047">SCORE: 0</span>
+        <span class="stat-pill" id="best" style="color:#7dd3fc">🏆 BEST: —</span>
+      </div>
+      <div class="fact-card">
+        <div class="mono" style="font-size:11px;color:#f472b6;font-weight:800;margin-bottom:8px">IS THIS REAL FACT OR A SNEAKY BLUFF?</div>
+        <div class="fact-text" id="fact">Loading...</div>
+      </div>
+      <div class="choice-row">
+        <button class="c-btn c-true" id="btn-true">✅ 100% TRUE</button>
+        <button class="c-btn c-bluff" id="btn-bluff">🎭 TOTAL BLUFF</button>
+      </div>
+      <div id="exp" class="exp"></div>
+      <div style="text-align:center;margin-top:14px">
+        <button class="btn btn-primary" id="btn-next" style="display:none">NEXT STATEMENT →</button>
+      </div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('🎭 TRUE OR BLUFF');
+    const ITEMS = [
+      { t: 'Bananas are botanically classified as berries, while strawberries are not.', ok: true, e: 'True! Bananas develop from a single flower with one ovary, making them true berries.' },
+      { t: 'Oxford University is older than the Aztec Empire.', ok: true, e: 'True! Teaching at Oxford began around 1096; Tenochtitlan was founded in 1325.' },
+      { t: 'Great Wall of China is the only human-made structure visible from the Moon with the naked eye.', ok: false, e: 'Bluff! Apollo astronauts confirmed it cannot be seen from the Moon without magnification.' },
+      { t: 'Octopuses have three hearts and blue blood.', ok: true, e: 'True! Two hearts pump blood to the gills, one to the body, and copper-based hemocyanin makes it blue.' },
+      { t: 'Goldfish only have a 3-second memory span.', ok: false, e: 'Bluff! Studies show goldfish can remember feeding routines and mazes for months.' },
+      { t: 'A day on Venus is longer than a year on Venus.', ok: true, e: 'True! Venus takes 243 Earth days to rotate once, but only 225 Earth days to orbit the Sun.' },
+      { t: 'Napoleon Bonaparte was unusually short for a Frenchman of his era.', ok: false, e: 'Bluff! At ~5\'7" (1.69m), Napoleon was actually slightly taller than the average French man in 1800.' },
+      { t: 'Sharks existed on Earth before trees did.', ok: true, e: 'True! Sharks appeared ~400 million years ago, while the earliest trees evolved ~350 million years ago.' },
+      { t: 'Honey found in ancient Egyptian tombs is still edible thousands of years later.', ok: true, e: 'True! Low moisture and natural acidity prevent bacteria from growing in sealed honey.' },
+      { t: 'Humans only use 10% of their brains.', ok: false, e: 'Bluff! Brain scans show virtually every region of the brain is active over the course of a day.' },
+      { t: 'Scotland’s official national animal is the unicorn.', ok: true, e: 'True! The unicorn has been a symbol of Scottish heraldry since the 12th century.' },
+      { t: 'Vikings wore horned helmets into battle.', ok: false, e: 'Bluff! Horned helmets were invented by 19th-century opera costume designers.' },
+      { t: 'Wombat poop is cube-shaped.', ok: true, e: 'True! Elastic intestines shape cubes so droppings don’t roll off rocks when marking territory.' },
+      { t: 'Mount Everest is the closest point on Earth to outer space.', ok: false, e: 'Bluff! Because Earth bulges at the equator, Mount Chimborazo in Ecuador is farther from Earth’s center.' },
+      { t: 'Cleopatra lived closer in time to the iPhone than to the building of the Great Pyramid.', ok: true, e: 'True! The Great Pyramid was built ~2560 BCE; Cleopatra lived ~30 BCE.' },
+      { t: 'Bulls become enraged specifically by the color red.', ok: false, e: 'Bluff! Cattle are red-green colorblind; they react to the movement of the cape.' },
+      { t: 'There are more trees on Earth than stars in the Milky Way galaxy.', ok: true, e: 'True! Earth has ~3 trillion trees vs ~100–400 billion stars in the Milky Way.' },
+      { t: 'Lightning never strikes the same place twice.', ok: false, e: 'Bluff! The Empire State Building is struck around 20–25 times every single year.' }
+    ];
+    let deck = [], idx = 0, hearts = 3, score = 0, locked = false;
+    document.getElementById('best').textContent = '🏆 BEST: ' + Arcade.getBest('truebluff', '0');
+
+    function start() {
+      deck = ITEMS.slice().sort(() => Math.random()-0.5);
+      idx = 0; hearts = 3; score = 0; load();
+    }
+    function load() {
+      locked = false;
+      if (idx >= deck.length) deck = ITEMS.slice().sort(() => Math.random()-0.5), idx = 0;
+      document.getElementById('hearts').textContent = '❤️'.repeat(hearts) || '💀';
+      document.getElementById('score').textContent = 'SCORE: ' + score;
+      document.getElementById('fact').textContent = deck[idx].t;
+      document.getElementById('exp').style.display = 'none';
+      document.getElementById('btn-next').style.display = 'none';
+    }
+    function guess(val) {
+      if (locked) return; locked = true;
+      const it = deck[idx];
+      const exp = document.getElementById('exp');
+      if (val === it.ok) {
+        score += 100; Arcade.sfxWin();
+        exp.style.borderLeft = '4px solid #22c55e';
+        exp.textContent = '✅ CORRECT! ' + it.e;
+        Arcade.saveBest('truebluff', score, score + ' pts');
+        document.getElementById('best').textContent = '🏆 BEST: ' + Arcade.getBest('truebluff');
+      } else {
+        hearts--; Arcade.sfxLose();
+        exp.style.borderLeft = '4px solid #ef4444';
+        exp.textContent = '❌ WRONG! ' + it.e;
+      }
+      exp.style.display = 'block';
+      document.getElementById('hearts').textContent = '❤️'.repeat(hearts) || '💀';
+      document.getElementById('score').textContent = 'SCORE: ' + score;
+      const nb = document.getElementById('btn-next');
+      nb.textContent = hearts > 0 ? 'NEXT STATEMENT →' : '↻ GAME OVER — PLAY AGAIN';
+      nb.style.display = 'inline-block';
+    }
+    document.getElementById('btn-true').onclick = () => guess(true);
+    document.getElementById('btn-bluff').onclick = () => guess(false);
+    document.getElementById('btn-next').onclick = () => { if (hearts <= 0) start(); else { idx++; load(); } };
+    start();
+  </script>
+</body>
+</html>

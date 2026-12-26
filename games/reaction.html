@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reaction Rush — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .pad { height: 290px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; cursor: pointer; user-select: none; border: 2px solid #264266; transition: background 0.1s; }
+    .pad.idle { background: #101e38; }
+    .pad.wait { background: #991b1b; border-color: #ef4444; }
+    .pad.go { background: #15803d; border-color: #4ade80; }
+    .big { font-family: var(--font-pixel); font-size: clamp(24px, 5vw, 38px); color: #fff; text-align: center; }
+    .sub { font-family: var(--font-mono); font-size: 13px; color: #e2e8f0; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:620px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-round" style="color:#fde047">ROUND: 0 / 5</span>
+        <span class="stat-pill" id="s-avg" style="color:#38bdf8">AVG: —</span>
+        <span class="stat-pill" id="s-best" style="color:#4ade80">🏆 BEST: —</span>
+      </div>
+      <div id="pad" class="pad idle">
+        <div class="big" id="big">⚡ REACTION RUSH</div>
+        <div class="sub" id="sub">Click here (or press SPACE) to start 5-round F1 lights-out reflex test!</div>
+      </div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('⚡ REACTION RUSH');
+    let state = 'idle', t0 = 0, timer = null, times = [];
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('reaction', '—');
+    const pad = document.getElementById('pad'), big = document.getElementById('big'), sub = document.getElementById('sub');
+
+    function startRound() {
+      state = 'wait'; pad.className = 'pad wait';
+      big.textContent = '🔴 WAIT FOR GREEN...';
+      sub.textContent = 'Do NOT click yet!';
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        state = 'go'; pad.className = 'pad go'; t0 = performance.now();
+        big.textContent = '🟢 CLICK NOW!!'; sub.textContent = 'GO! GO! GO!';
+        Arcade.beep(880, 0.08);
+      }, 1200 + Math.random() * 2800);
+    }
+
+    function trigger() {
+      if (state === 'idle') { times = []; startRound(); return; }
+      if (state === 'wait') {
+        clearTimeout(timer); state = 'idle'; pad.className = 'pad idle'; Arcade.sfxLose();
+        big.textContent = '🚫 TOO EARLY!'; sub.textContent = 'Jump start! Click to try that round again.';
+        return;
+      }
+      if (state === 'go') {
+        const ms = Math.round(performance.now() - t0);
+        times.push(ms); Arcade.sfxHit();
+        const avg = Math.round(times.reduce((a,b)=>a+b,0) / times.length);
+        document.getElementById('s-round').textContent = `ROUND: ${times.length} / 5`;
+        document.getElementById('s-avg').textContent = `AVG: ${avg}ms`;
+        if (times.length >= 5) {
+          state = 'idle'; pad.className = 'pad idle';
+          const rank = avg < 200 ? '🏎️ F1 DRIVER' : (avg < 250 ? '⚡ LIGHTNING' : (avg < 310 ? '🎯 SHARP' : '🐢 WARMING UP'));
+          Arcade.saveBest('reaction', avg, avg + 'ms', true);
+          document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('reaction');
+          big.textContent = `${avg}ms AVG · ${rank}`;
+          sub.textContent = `Rounds: ${times.join('ms, ')}ms · Click to run another 5 rounds!`;
+          Arcade.sfxWin();
+        } else {
+          state = 'between'; pad.className = 'pad idle';
+          big.textContent = `${ms} ms!`; sub.textContent = `Round ${times.length}/5 done · Click for next round!`;
+        }
+        return;
+      }
+      if (state === 'between') startRound();
+    }
+
+    pad.onclick = trigger;
+    window.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); trigger(); } });
+  </script>
+</body>
+</html>

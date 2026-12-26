@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kaun Banega Crorepati — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .kbc-grid { display: grid; grid-template-columns: 1.55fr 0.7fr; gap: 16px; }
+    @media (max-width: 760px) { .kbc-grid { grid-template-columns: 1fr; } }
+    .prize-ladder { display: flex; flex-direction: column-reverse; gap: 4px; background: #091224; padding: 12px; border-radius: 12px; border: 1px solid #22395d; }
+    .p-step { display: flex; justify-content: space-between; padding: 4px 10px; border-radius: 6px; font-family: var(--font-mono); font-size: 11.5px; color: #94a3b8; }
+    .p-step.safe { color: #fde047; font-weight: 800; }
+    .p-step.done { color: #34d399; }
+    .p-step.curr { background: linear-gradient(90deg, #f59e0b, #d97706); color: #fff; font-weight: 800; }
+    .lifelines { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .ll-btn { padding: 7px 11px; border-radius: 999px; border: 1.5px solid #f59e0b; background: rgba(245,158,11,0.14); color: #fde047; font-family: var(--font-mono); font-size: 11.5px; font-weight: 800; cursor: pointer; }
+    .ll-btn:disabled { opacity: 0.3; text-decoration: line-through; cursor: default; }
+    .q-box { background: linear-gradient(180deg, #121c3a, #0b1429); border: 2px solid #f59e0b; border-radius: 14px; padding: 18px; margin-bottom: 14px; text-align: center; }
+    .q-num { font-size: 11.5px; color: #fde047; font-weight: 800; margin-bottom: 6px; }
+    .q-text { font-size: 17px; font-weight: 700; line-height: 1.45; }
+    .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 540px) { .opts { grid-template-columns: 1fr; } }
+    .opt-btn { text-align: left; padding: 13px 14px; border-radius: 10px; border: 1.5px solid #2b4570; background: #0d1a33; color: #fff; font-family: var(--font-mono); font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.14s; }
+    .opt-btn:hover:not(:disabled) { border-color: #fde047; background: rgba(245,158,11,0.16); }
+    .opt-btn.correct { background: rgba(34,197,94,0.28); border-color: #22c55e; color: #86efac; }
+    .opt-btn.wrong { background: rgba(239,68,68,0.28); border-color: #ef4444; color: #fecaca; }
+    .opt-btn.eliminated { opacity: 0.2; pointer-events: none; }
+    .ll-banner { margin: 12px 0; padding: 12px; border-radius: 10px; background: rgba(56,189,248,0.12); border: 1px solid #38bdf8; font-family: var(--font-mono); font-size: 12.5px; color: #bae6fd; display: none; }
+    .kbc-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 10px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:960px">
+    <div class="panel">
+      <div class="kbc-grid">
+        <div>
+          <div class="lifelines">
+            <button class="ll-btn" id="ll-50">✂️ 50:50</button>
+            <button class="ll-btn" id="ll-aud">📊 Audience Poll</button>
+            <button class="ll-btn" id="ll-phone">📞 Phone-a-Friend</button>
+            <button class="ll-btn" id="ll-dip">🎯 Double Dip</button>
+          </div>
+          <div class="q-box">
+            <div class="q-num mono" id="q-num">QUESTION 1 · ₹1,000</div>
+            <div class="q-text" id="q-text">Loading...</div>
+          </div>
+          <div id="ll-banner" class="ll-banner"></div>
+          <div class="opts" id="opts"></div>
+          <div class="kbc-foot">
+            <span class="stat-pill" id="safe-pill">🛡️ Safe Haven: ₹0</span>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-ghost" id="btn-quit">🚪 Quit &amp; Take Winnings</button>
+              <button class="btn btn-gold" id="btn-restart" style="display:none">↻ Play Again</button>
+            </div>
+          </div>
+        </div>
+        <div class="prize-ladder" id="ladder"></div>
+      </div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('💰 KAUN BANEGA CROREPATI');
+    const PRIZES = ['₹1,000','₹2,000','₹3,000','₹5,000','₹10,000','₹20,000','₹40,000','₹80,000','₹1,60,000','₹3,20,000','₹6,40,000','₹12,50,000','₹25,00,000','₹50,00,000','₹7 CRORE'];
+    const SAFE_IDXS = new Set([4, 9]);
+    const BANK = [
+      // Easy (0-4)
+      { q: 'Which city is known as the "Pink City" of India?', o: ['Udaipur','Jaipur','Jodhpur','Bikaner'], a: 1 },
+      { q: 'Who wrote the Indian national anthem "Jana Gana Mana"?', o: ['Bankim Chandra Chatterjee','Rabindranath Tagore','Sarojini Naidu','Subhas Chandra Bose'], a: 1 },
+      { q: 'Which festival is famously known as the Festival of Lights?', o: ['Holi','Diwali','Pongal','Baisakhi'], a: 1 },
+      { q: 'Which planet is known as the Red Planet?', o: ['Venus','Jupiter','Mars','Saturn'], a: 2 },
+      { q: 'In cricket, how many runs is a ball hit over the boundary without bouncing worth?', o: ['4','5','6','8'], a: 2 },
+      // Medium (5-9)
+      { q: 'Which Indian spacecraft successfully landed near the Moon’s south pole in August 2023?', o: ['Chandrayaan-1','Chandrayaan-2','Chandrayaan-3','Mangalyaan'], a: 2 },
+      { q: 'Which Mughal emperor built the Taj Mahal in Agra?', o: ['Akbar','Jahangir','Shah Jahan','Aurangzeb'], a: 2 },
+      { q: 'What is the capital of Australia?', o: ['Sydney','Melbourne','Canberra','Perth'], a: 2 },
+      { q: 'Who was the first Indian to win a Nobel Prize?', o: ['C. V. Raman','Rabindranath Tagore','Mother Teresa','Amartya Sen'], a: 1 },
+      { q: 'Which river is the longest in India?', o: ['Yamuna','Godavari','Ganga','Brahmaputra'], a: 2 },
+      // Hard (10-14)
+      { q: 'In which year did India win its first Cricket World Cup under Kapil Dev?', o: ['1979','1983','1987','1992'], a: 1 },
+      { q: 'Who composed the famous song "Vande Mataram"?', o: ['Rabindranath Tagore','Bankim Chandra Chatterjee','Muhammad Iqbal','Kavi Pradeep'], a: 1 },
+      { q: 'Which Indian state has the longest coastline?', o: ['Maharashtra','Tamil Nadu','Gujarat','Andhra Pradesh'], a: 2 },
+      { q: 'What is the chemical symbol for Tungsten?', o: ['Tu','Tg','W','Tn'], a: 2 },
+      { q: 'Who was the first woman Chief Justice of a High Court in India?', o: ['Fathima Beevi','Leila Seth','Indira Banerjee','Anna Chandy'], a: 1 }
+    ];
+
+    let idx = 0, locked = false, doubleDipActive = false, used = {};
+
+    function renderLadder() {
+      const el = document.getElementById('ladder');
+      el.innerHTML = PRIZES.map((p, i) => {
+        const cls = i === idx ? 'curr' : (i < idx ? 'done' : (SAFE_IDXS.has(i) ? 'safe' : ''));
+        return `<div class="p-step ${cls}"><span>${i + 1}</span><span>${p}</span></div>`;
+      }).join('');
+    }
+
+    function safePrize() {
+      if (idx > 9) return PRIZES[9];
+      if (idx > 4) return PRIZES[4];
+      return '₹0';
+    }
+
+    function loadQ() {
+      locked = false; doubleDipActive = false;
+      const item = BANK[idx];
+      document.getElementById('q-num').textContent = `QUESTION ${idx + 1} OF 15 · FOR ${PRIZES[idx]}`;
+      document.getElementById('q-text').textContent = item.q;
+      document.getElementById('safe-pill').textContent = `🛡️ Safe Haven: ${safePrize()}`;
+      const ban = document.getElementById('ll-banner');
+      ban.style.display = 'none'; ban.textContent = '';
+      const opts = document.getElementById('opts');
+      const lets = ['A','B','C','D'];
+      opts.innerHTML = item.o.map((t, i) => `<button class="opt-btn" data-i="${i}"><span style="color:#fde047">${lets[i]}:</span> ${t}</button>`).join('');
+      opts.querySelectorAll('.opt-btn').forEach(b => b.addEventListener('click', () => pick(Number(b.dataset.i), b)));
+      renderLadder();
+    }
+
+    function pick(i, btn) {
+      if (locked) return;
+      const item = BANK[idx];
+      if (i === item.a) {
+        locked = true;
+        btn.classList.add('correct');
+        Arcade.sfxWin();
+        Arcade.saveBest('kbc', idx + 1, PRIZES[idx]);
+        if (idx === 14) {
+          endGame(`🎉 CROREPATI!! You conquered all 15 questions and won ${PRIZES[14]}!!`, true);
+        } else {
+          setTimeout(() => { idx++; loadQ(); }, 1050);
+        }
+      } else {
+        if (doubleDipActive) {
+          doubleDipActive = false;
+          btn.classList.add('wrong'); btn.disabled = true;
+          Arcade.beep(280, 0.12, 'sawtooth');
+          showBanner('🎯 Double Dip saved you! You have 1 more guess on this question.');
+          return;
+        }
+        locked = true;
+        btn.classList.add('wrong');
+        document.querySelector(`.opt-btn[data-i="${item.a}"]`)?.classList.add('correct');
+        Arcade.sfxLose();
+        endGame(`Wrong answer! The correct answer was ${item.o[item.a]}. You walk home with Safe Haven: ${safePrize()}.`, false);
+      }
+    }
+
+    function showBanner(msg) {
+      const b = document.getElementById('ll-banner');
+      b.textContent = msg; b.style.display = 'block';
+    }
+
+    function endGame(msg) {
+      locked = true;
+      showBanner(msg);
+      document.getElementById('btn-restart').style.display = 'inline-block';
+      document.getElementById('btn-quit').style.display = 'none';
+    }
+
+    document.getElementById('ll-50').addEventListener('click', function() {
+      if (locked || used.fifty) return;
+      used.fifty = true; this.disabled = true;
+      const item = BANK[idx];
+      const wrongs = [0,1,2,3].filter(x => x !== item.a).sort(() => Math.random() - 0.5).slice(0, 2);
+      wrongs.forEach(w => document.querySelector(`.opt-btn[data-i="${w}"]`)?.classList.add('eliminated'));
+      Arcade.sfxHit();
+    });
+
+    document.getElementById('ll-aud').addEventListener('click', function() {
+      if (locked || used.aud) return;
+      used.aud = true; this.disabled = true;
+      const a = BANK[idx].a;
+      const pcts = [0,0,0,0];
+      pcts[a] = 56 + Math.floor(Math.random() * 24);
+      let rem = 100 - pcts[a];
+      [0,1,2,3].filter(x => x !== a).forEach((w, k) => {
+        const v = k === 2 ? rem : Math.floor(Math.random() * (rem + 1));
+        pcts[w] = v; rem -= v;
+      });
+      const L = ['A','B','C','D'];
+      showBanner('📊 Audience Poll: ' + pcts.map((p, k) => `${L[k]} ${p}%`).join('  |  '));
+      Arcade.sfxHit();
+    });
+
+    document.getElementById('ll-phone').addEventListener('click', function() {
+      if (locked || used.phone) return;
+      used.phone = true; this.disabled = true;
+      const item = BANK[idx];
+      const L = ['A','B','C','D'];
+      showBanner(`📞 Friend says: "I'm about 85% sure it's ${L[item.a]} (${item.o[item.a]}) — lock it in!"`);
+      Arcade.sfxHit();
+    });
+
+    document.getElementById('ll-dip').addEventListener('click', function() {
+      if (locked || used.dip) return;
+      used.dip = true; this.disabled = true; doubleDipActive = true;
+      showBanner('🎯 Double Dip active! You get TWO guesses on this question.');
+      Arcade.sfxHit();
+    });
+
+    document.getElementById('btn-quit').addEventListener('click', () => {
+      const won = idx > 0 ? PRIZES[idx - 1] : '₹0';
+      if (idx > 0) Arcade.saveBest('kbc', idx, won);
+      endGame(`🚪 You walked away safely with ${won}!`);
+    });
+
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      idx = 0; used = {};
+      ['ll-50','ll-aud','ll-phone','ll-dip'].forEach(id => document.getElementById(id).disabled = false);
+      document.getElementById('btn-restart').style.display = 'none';
+      document.getElementById('btn-quit').style.display = 'inline-block';
+      loadQ();
+    });
+
+    loadQ();
+  </script>
+</body>
+</html>

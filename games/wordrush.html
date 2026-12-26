@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Word Rush — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .grid { display: grid; grid-template-rows: repeat(6, 1fr); gap: 7px; max-width: 310px; margin: 0 auto 16px; }
+    .row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+    .cell { aspect-ratio: 1; border-radius: 8px; border: 2px solid #264266; background: #0a1426; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 24px; font-weight: 800; text-transform: uppercase; }
+    .cell.ok { background: #16a34a; border-color: #22c55e; }
+    .cell.near { background: #ca8a04; border-color: #eab308; }
+    .cell.no { background: #334155; border-color: #475569; }
+    .kb { display: flex; flex-direction: column; gap: 6px; max-width: 460px; margin: 0 auto; }
+    .kb-row { display: flex; justify-content: center; gap: 5px; }
+    .k { padding: 11px 9px; min-width: 34px; border-radius: 7px; border: 1px solid #264266; background: #132340; color: #fff; font-family: var(--font-mono); font-size: 13px; font-weight: 800; cursor: pointer; }
+    .k.ok { background: #16a34a; } .k.near { background: #ca8a04; } .k.no { background: #1e293b; color: #64748b; }
+    .msg { text-align: center; min-height: 24px; margin-bottom: 10px; font-family: var(--font-mono); font-size: 13px; font-weight: 800; color: #fde047; }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:540px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-streak" style="color:#4ade80">🔥 STREAK: 0</span>
+        <span class="stat-pill" id="s-best" style="color:#fde047">🏆 BEST: —</span>
+        <button class="btn btn-cyan" id="btn-new" style="padding:6px 12px;font-size:12px">New Word →</button>
+      </div>
+      <div class="msg" id="msg">Guess the 5-letter word in 6 tries!</div>
+      <div class="grid" id="grid"></div>
+      <div class="kb" id="kb"></div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('🟩 WORD RUSH');
+    const WORDS = [
+      'CRANE','SLATE','BRISK','FLAME','ORBIT','PRISM','SPARK','CLOUD','SHINE','STORM','BRAVE','CHESS','CROWN','DRIFT',
+      'EAGLE','FROST','GLOBE','HONEY','IVORY','JOKER','KNIFE','LASER','MAGIC','NOBLE','OCEAN','PEARL','QUEST','RIVER',
+      'SOLAR','TIGER','ULTRA','VIVID','WHALE','XENON','YACHT','ZEBRA','AMBER','BLAZE','COMET','DELTA','EMBER','FJORD',
+      'GLEAM','HAVEN','INDEX','JOUST','KOALA','LUNAR','MANGO','NEXUS','OPERA','PLUMB','QUART','RADAR','SCARF','TEMPO',
+      'UNITE','VALOR','WALTZ','YOUTH','ZESTY','ACORN','BISON','CEDAR','DUNE','EPOCH','FLUTE','GRACE','HERON','IGLOO',
+      'JEWEL','KAYAK','LEMON','MAPLE','OLIVE','PANDA','QUILT','ROBIN','SAUNA','TULIP','URBAN','VAPOR','WHEAT','YIELD'
+    ].filter(w => w.length === 5);
+
+    let secret, guesses, cur, over, streak = 0, keyState = {};
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('wordrush', '0');
+
+    function newGame() {
+      secret = WORDS[Math.floor(Math.random()*WORDS.length)];
+      guesses = []; cur = ''; over = false; keyState = {};
+      document.getElementById('msg').textContent = 'Guess the 5-letter word in 6 tries!';
+      render();
+    }
+
+    function scoreGuess(g) {
+      const res = Array(5).fill('no'), left = {};
+      for (let i=0;i<5;i++) {
+        if (g[i] === secret[i]) res[i] = 'ok';
+        else left[secret[i]] = (left[secret[i]] || 0) + 1;
+      }
+      for (let i=0;i<5;i++) {
+        if (res[i] === 'ok') continue;
+        if (left[g[i]] > 0) { res[i] = 'near'; left[g[i]]--; }
+      }
+      return res;
+    }
+
+    function render() {
+      const gEl = document.getElementById('grid');
+      gEl.innerHTML = '';
+      for (let r=0;r<6;r++) {
+        const row = document.createElement('div'); row.className = 'row';
+        const word = r < guesses.length ? guesses[r].w : (r === guesses.length ? cur : '');
+        const states = r < guesses.length ? guesses[r].s : [];
+        for (let c=0;c<5;c++) {
+          const d = document.createElement('div');
+          d.className = 'cell' + (states[c] ? ' ' + states[c] : '');
+          d.textContent = word[c] || '';
+          row.appendChild(d);
+        }
+        gEl.appendChild(row);
+      }
+      const rows = ['QWERTYUIOP','ASDFGHJKL','⏎ZXCVBNM⌫'];
+      const kb = document.getElementById('kb');
+      kb.innerHTML = '';
+      for (const r of rows) {
+        const div = document.createElement('div'); div.className = 'kb-row';
+        for (const ch of r) {
+          const b = document.createElement('button');
+          b.className = 'k' + (keyState[ch] ? ' ' + keyState[ch] : '');
+          b.textContent = ch === '⏎' ? 'ENTER' : ch;
+          b.onclick = () => handleKey(ch === '⏎' ? 'Enter' : (ch === '⌫' ? 'Backspace' : ch));
+          div.appendChild(b);
+        }
+        kb.appendChild(div);
+      }
+    }
+
+    function handleKey(k) {
+      if (over) { if (k === 'Enter') newGame(); return; }
+      if (k === 'Backspace') { cur = cur.slice(0, -1); render(); return; }
+      if (k === 'Enter') {
+        if (cur.length < 5) { document.getElementById('msg').textContent = 'Need 5 letters!'; return; }
+        const s = scoreGuess(cur);
+        guesses.push({ w: cur, s });
+        for (let i=0;i<5;i++) {
+          const ch = cur[i], curSt = keyState[ch];
+          if (s[i] === 'ok' || (s[i] === 'near' && curSt !== 'ok') || !curSt) keyState[ch] = s[i];
+        }
+        if (cur === secret) {
+          over = true; streak++;
+          Arcade.sfxWin();
+          Arcade.saveBest('wordrush', streak, streak + ' streak');
+          document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('wordrush');
+          document.getElementById('s-streak').textContent = '🔥 STREAK: ' + streak;
+          document.getElementById('msg').textContent = `🎉 SOLVED "${secret}" in ${guesses.length}/6! Click New Word!`;
+        } else if (guesses.length >= 6) {
+          over = true; streak = 0; Arcade.sfxLose();
+          document.getElementById('s-streak').textContent = '🔥 STREAK: 0';
+          document.getElementById('msg').textContent = `The word was "${secret}"! Click New Word to try again.`;
+        } else {
+          Arcade.beep(480, 0.04);
+        }
+        cur = ''; render(); return;
+      }
+      if (/^[A-Za-z]$/.test(k) && cur.length < 5) { cur += k.toUpperCase(); render(); }
+    }
+
+    window.addEventListener('keydown', e => handleKey(e.key));
+    document.getElementById('btn-new').onclick = newGame;
+    newGame();
+  </script>
+</body>
+</html>

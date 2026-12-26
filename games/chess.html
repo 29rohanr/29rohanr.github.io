@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Chess Puzzles — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .board { display: grid; grid-template-columns: repeat(8, 1fr); max-width: 416px; margin: 12px auto; border: 3px solid #38bdf8; border-radius: 8px; overflow: hidden; }
+    .sq { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: clamp(24px, 5vw, 34px); cursor: pointer; user-select: none; }
+    .sq.light { background: #cbd5e1; color: #0f172a; }
+    .sq.dark { background: #3b5998; color: #0f172a; }
+    .sq.sel { outline: 3px solid #fde047; outline-offset: -3px; background: #eab308 !important; }
+    .sq.hint { background: #22c55e !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:540px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-num" style="color:#fde047">PUZZLE 1 / 10</span>
+        <span class="stat-pill" id="s-solved" style="color:#34d399">SOLVED: 0</span>
+        <button class="btn btn-cyan" id="btn-hint" style="padding:6px 10px;font-size:12px">💡 Hint</button>
+      </div>
+      <div id="p-title" class="mono" style="text-align:center;font-size:14px;font-weight:800;color:#fff">White to Move — Find Checkmate in 1!</div>
+      <div id="board" class="board"></div>
+      <div id="p-msg" class="mono" style="text-align:center;font-size:13px;color:#fde047;min-height:22px">Click a White piece, then click its destination square!</div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('♟️ MINI CHESS PUZZLES');
+    const SYM = { K:'♔', Q:'♕', R:'♖', B:'♗', N:'♘', P:'♙', k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟' };
+    // 10 crisp Mate-in-1 puzzles (FEN board rows + from/to squares as [r,c])
+    const PUZZLES = [
+      { title: 'Back-Rank Checkmate! (White to move)', pieces: [[0,6,'k'],[1,5,'p'],[1,6,'p'],[1,7,'p'],[7,4,'R'],[7,6,'K']], from:[7,4], to:[0,4] },
+      { title: 'Queen Kiss of Death! (White to move)', pieces: [[0,4,'k'],[2,4,'K'],[3,7,'Q']], from:[3,7], to:[1,4] },
+      { title: 'Smothered Knight Mate! (White to move)', pieces: [[0,7,'k'],[0,6,'r'],[1,6,'p'],[1,7,'p'],[3,6,'N'],[7,4,'K']], from:[3,6], to:[1,5] },
+      { title: 'Scholar’s Mate Finish! (White to move)', pieces: [[0,4,'k'],[1,3,'p'],[1,4,'p'],[1,5,'p'],[4,2,'B'],[5,5,'Q'],[7,4,'K']], from:[5,5], to:[1,5] },
+      { title: 'Two-Rook Ladder Mate! (White to move)', pieces: [[0,3,'k'],[1,0,'R'],[2,7,'R'],[7,4,'K']], from:[2,7], to:[0,7] },
+      { title: 'Arabian Mate! (White to move)', pieces: [[0,7,'k'],[2,5,'N'],[2,6,'R'],[7,4,'K']], from:[2,6], to:[0,6] },
+      { title: 'Bishop + Queen Diagonal Mate! (White to move)', pieces: [[0,6,'k'],[1,5,'p'],[1,6,'p'],[1,7,'p'],[4,3,'B'],[5,6,'Q'],[7,6,'K']], from:[5,6], to:[1,6] },
+      { title: 'Rook Corner Pin! (White to move)', pieces: [[0,0,'k'],[2,1,'K'],[4,7,'R']], from:[4,7], to:[0,7] },
+      { title: 'Queen Back-Rank Sweep! (White to move)', pieces: [[0,2,'k'],[1,1,'p'],[1,2,'p'],[1,3,'p'],[6,0,'Q'],[7,6,'K']], from:[6,0], to:[0,0] },
+      { title: 'Pawn Promotion Checkmate! (White to move)', pieces: [[0,7,'k'],[2,6,'K'],[1,4,'P']], from:[1,4], to:[0,4] }
+    ];
+    let idx = 0, solved = 0, sel = null, hintSq = null, grid = [];
+
+    function load() {
+      const p = PUZZLES[idx];
+      sel = null; hintSq = null;
+      grid = Array.from({length:8}, () => Array(8).fill(''));
+      p.pieces.forEach(([r,c,ch]) => grid[r][c] = ch);
+      document.getElementById('s-num').textContent = `PUZZLE ${idx+1} / ${PUZZLES.length}`;
+      document.getElementById('p-title').textContent = p.title;
+      document.getElementById('p-msg').textContent = 'Click a White piece, then click its checkmate square!';
+      render();
+    }
+
+    function render() {
+      const b = document.getElementById('board');
+      b.innerHTML = '';
+      for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+        const d = document.createElement('div');
+        const isSel = sel && sel[0]===r && sel[1]===c;
+        const isHint = hintSq && hintSq[0]===r && hintSq[1]===c;
+        d.className = 'sq ' + ((r+c)%2===0 ? 'light' : 'dark') + (isSel ? ' sel' : '') + (isHint ? ' hint' : '');
+        d.textContent = SYM[grid[r][c]] || '';
+        d.onclick = () => clickSq(r, c);
+        b.appendChild(d);
+      }
+    }
+
+    function clickSq(r, c) {
+      const p = PUZZLES[idx];
+      const ch = grid[r][c];
+      if (!sel) {
+        if (ch && ch === ch.toUpperCase()) { sel = [r, c]; Arcade.beep(480, 0.03); render(); }
+        return;
+      }
+      if (sel[0] === r && sel[1] === c) { sel = null; render(); return; }
+      if (sel[0] === p.from[0] && sel[1] === p.from[1] && r === p.to[0] && c === p.to[1]) {
+        grid[r][c] = grid[sel[0]][sel[1]] === 'P' ? 'Q' : grid[sel[0]][sel[1]];
+        grid[sel[0]][sel[1]] = '';
+        sel = null; hintSq = null; solved++;
+        Arcade.sfxWin();
+        Arcade.saveBest('chess', solved, solved + '/10 solved');
+        document.getElementById('s-solved').textContent = 'SOLVED: ' + solved;
+        document.getElementById('p-msg').textContent = '✅ CHECKMATE!! Loading next puzzle...';
+        render();
+        setTimeout(() => { idx = (idx + 1) % PUZZLES.length; load(); }, 1100);
+      } else {
+        sel = null; Arcade.beep(200, 0.1, 'sawtooth');
+        document.getElementById('p-msg').textContent = '❌ Not checkmate — try another move!';
+        render();
+      }
+    }
+
+    document.getElementById('btn-hint').onclick = () => {
+      hintSq = PUZZLES[idx].from; Arcade.sfxHit();
+      document.getElementById('p-msg').textContent = '💡 Try moving the highlighted piece!';
+      render();
+    };
+    load();
+  </script>
+</body>
+</html>

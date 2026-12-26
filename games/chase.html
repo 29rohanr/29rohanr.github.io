@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Police Chase Escape — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <div class="wrap" style="max-width:680px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-score" style="color:#fde047">CASH: $0</span>
+        <span class="stat-pill" id="s-cops" style="color:#ef4444">🚓 PURSUERS: 1</span>
+        <span class="stat-pill" id="s-best" style="color:#7dd3fc">🏆 BEST: —</span>
+      </div>
+      <canvas id="cv" class="arcade-canvas" width="600" height="440"></canvas>
+      <div class="controls-hint">← / → or A / D to steer 360° · Collect $ Cash · Crash police into each other!</div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('🚓 POLICE CHASE ESCAPE');
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    let p, cops, cash, skid, score, alive = false, keys = {}, tick = 0;
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('chase', '$0');
+
+    function reset() {
+      p = { x: 300, y: 220, a: -Math.PI/2, s: 3.4 };
+      cops = [{ x: 60, y: 60, a: 0, s: 2.35 }];
+      cash = { x: 460, y: 320 };
+      skid = []; score = 0; alive = true; tick = 0;
+      Arcade.sfxHit();
+    }
+
+    function drawVehicle(x, y, a, color, siren) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+      ctx.fillStyle = color; ctx.fillRect(-14, -8, 28, 16);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(-4, -6, 10, 12);
+      if (siren) {
+        ctx.fillStyle = (Math.floor(tick/8)%2===0) ? '#ef4444' : '#38bdf8';
+        ctx.fillRect(-3, -5, 6, 10);
+      }
+      ctx.restore();
+    }
+
+    function loop() {
+      tick++;
+      ctx.fillStyle = '#0c1526'; ctx.fillRect(0, 0, cv.width, cv.height);
+      // City grid lines
+      ctx.strokeStyle = 'rgba(56,189,248,0.08)'; ctx.lineWidth = 1;
+      for (let x = 0; x < cv.width; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,cv.height); ctx.stroke(); }
+      for (let y = 0; y < cv.height; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(cv.width,y); ctx.stroke(); }
+
+      if (alive) {
+        if (keys['ArrowLeft'] || keys['a'] || keys['A']) p.a -= 0.068;
+        if (keys['ArrowRight'] || keys['d'] || keys['D']) p.a += 0.068;
+        p.x = (p.x + Math.cos(p.a) * p.s + cv.width) % cv.width;
+        p.y = (p.y + Math.sin(p.a) * p.s + cv.height) % cv.height;
+        skid.push({ x: p.x, y: p.y, life: 28 });
+        if (skid.length > 90) skid.shift();
+
+        for (const s of skid) {
+          s.life--;
+          ctx.fillStyle = `rgba(244,91,132,${Math.max(0, s.life/55)})`;
+          ctx.fillRect(s.x-2, s.y-2, 4, 4);
+        }
+
+        // Cash pickup
+        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(cash.x, cash.y, 11, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center'; ctx.fillText('$', cash.x, cash.y+4);
+        if (Math.hypot(p.x - cash.x, p.y - cash.y) < 24) {
+          score += 100; Arcade.beep(820, 0.07);
+          cash = { x: 40 + Math.random()*520, y: 40 + Math.random()*360 };
+          if (cops.length < 7 && score % 200 === 0) {
+            cops.push({ x: Math.random()<0.5?20:580, y: Math.random()*420, a: 0, s: 2.2 + Math.random()*0.55 });
+          }
+        }
+
+        // Update police cruisers
+        for (let i = cops.length - 1; i >= 0; i--) {
+          const c = cops[i];
+          const targetA = Math.atan2(p.y - c.y, p.x - c.x);
+          let diff = targetA - c.a;
+          while (diff > Math.PI) diff -= Math.PI*2;
+          while (diff < -Math.PI) diff += Math.PI*2;
+          c.a += Math.max(-0.045, Math.min(0.045, diff));
+          c.x += Math.cos(c.a) * c.s; c.y += Math.sin(c.a) * c.s;
+          drawVehicle(c.x, c.y, c.a, '#e2e8f0', true);
+
+          if (Math.hypot(c.x - p.x, c.y - p.y) < 20) {
+            alive = false; Arcade.sfxLose();
+            Arcade.saveBest('chase', score, '$' + score);
+            document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('chase');
+          }
+        }
+        // Police crash into each other = bonus!
+        for (let i = cops.length - 1; i >= 0; i--) {
+          for (let j = i - 1; j >= 0; j--) {
+            if (Math.hypot(cops[i].x - cops[j].x, cops[i].y - cops[j].y) < 18) {
+              score += 150; Arcade.sfxWin();
+              cops.splice(i, 1);
+              if (cops.length === 0) cops.push({ x: 20, y: 20, a: 0, s: 2.5 });
+              break;
+            }
+          }
+        }
+
+        drawVehicle(p.x, p.y, p.a, '#f45b84', false);
+        document.getElementById('s-score').textContent = 'CASH: $' + score;
+        document.getElementById('s-cops').textContent = '🚓 PURSUERS: ' + cops.length;
+      } else {
+        ctx.fillStyle = 'rgba(5,11,22,0.78)'; ctx.fillRect(110, 145, 380, 145);
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.strokeRect(110, 145, 380, 145);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 24px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(score ? 'BUSTED!' : 'POLICE CHASE ESCAPE', 300, 195);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 14px monospace';
+        ctx.fillText(score ? `ESCAPED WITH $${score} · CLICK TO RETRY` : 'CLICK OR PRESS ENTER TO DRIVE!', 300, 238);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', e => { keys[e.key] = true; if (e.key === 'Enter' && !alive) reset(); });
+    window.addEventListener('keyup', e => { keys[e.key] = false; });
+    cv.addEventListener('click', () => { if (!alive) reset(); });
+    loop();
+  </script>
+</body>
+</html>

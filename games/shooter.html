@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starlight Shooter — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <div class="wrap" style="max-width:560px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="s-score" style="color:#fde047">SCORE: 0</span>
+        <span class="stat-pill" id="s-hp" style="color:#f45b84">❤️❤️❤️</span>
+        <span class="stat-pill" id="s-best" style="color:#a78bfa">🏆 BEST: —</span>
+      </div>
+      <canvas id="cv" class="arcade-canvas" width="460" height="520"></canvas>
+      <div class="controls-hint">← / → or Mouse/Touch to move · Auto-fires plasma bolts · Grab ⭐ Triple-Shot!</div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    Arcade.mountBar('🚀 STARLIGHT SHOOTER');
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    let px = 230, hp = 3, score = 0, alive = false, bullets = [], enemies = [], pups = [], keys = {}, t = 0, triple = 0;
+    document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('shooter', '0');
+
+    function reset() {
+      px = 230; hp = 3; score = 0; alive = true; bullets = []; enemies = []; pups = []; t = 0; triple = 0;
+      Arcade.sfxHit();
+    }
+
+    function loop() {
+      t++;
+      ctx.fillStyle = '#060c1a'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = 'rgba(254,249,195,0.45)';
+      for (let i = 0; i < 24; i++) ctx.fillRect((i*73)%460, ((i*97 + t*2)%520), 2, 2);
+
+      if (alive) {
+        if (keys['ArrowLeft'] || keys['a']) px = Math.max(24, px - 5.5);
+        if (keys['ArrowRight'] || keys['d']) px = Math.min(436, px + 5.5);
+        if (triple > 0) triple--;
+        if (t % 11 === 0) {
+          bullets.push({ x: px, y: 458, vx: 0 });
+          if (triple > 0) { bullets.push({ x: px-10, y: 462, vx: -1.6 }); bullets.push({ x: px+10, y: 462, vx: 1.6 }); }
+        }
+        if (t % Math.max(18, 44 - Math.floor(score/250)) === 0) {
+          const big = Math.random() < 0.18;
+          enemies.push({ x: 30 + Math.random()*400, y: -20, hp: big ? 3 : 1, r: big ? 20 : 14, s: 1.6 + Math.min(3, score/800) });
+        }
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i]; b.x += b.vx; b.y -= 8.5;
+          ctx.fillStyle = triple > 0 ? '#fde047' : '#38bdf8';
+          ctx.fillRect(b.x - 2, b.y - 8, 4, 14);
+          if (b.y < -15) bullets.splice(i, 1);
+        }
+
+        for (let i = pups.length - 1; i >= 0; i--) {
+          const u = pups[i]; u.y += 2.5;
+          ctx.fillStyle = '#fde047'; ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⭐', u.x, u.y);
+          if (Math.hypot(u.x - px, u.y - 472) < 28) { triple = 360; pups.splice(i, 1); Arcade.sfxWin(); }
+          else if (u.y > 540) pups.splice(i, 1);
+        }
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i]; e.y += e.s;
+          ctx.fillStyle = e.hp > 1 ? '#f45b84' : '#a78bfa';
+          ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = '#0b1222'; ctx.fillRect(e.x-6, e.y-4, 4, 4); ctx.fillRect(e.x+2, e.y-4, 4, 4);
+
+          let dead = false;
+          for (let j = bullets.length - 1; j >= 0; j--) {
+            if (Math.hypot(bullets[j].x - e.x, bullets[j].y - e.y) < e.r + 5) {
+              bullets.splice(j, 1); e.hp--;
+              if (e.hp <= 0) {
+                score += 25; Arcade.beep(640, 0.04);
+                if (Math.random() < 0.12) pups.push({ x: e.x, y: e.y });
+                enemies.splice(i, 1); dead = true; break;
+              }
+            }
+          }
+          if (dead) continue;
+          if (e.y > 495 || Math.hypot(e.x - px, e.y - 472) < e.r + 16) {
+            enemies.splice(i, 1); hp--; Arcade.beep(180, 0.15, 'sawtooth');
+            if (hp <= 0) {
+              alive = false; Arcade.sfxLose();
+              Arcade.saveBest('shooter', score, score + ' pts');
+              document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('shooter');
+            }
+          }
+        }
+
+        // Player ship
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.moveTo(px, 452); ctx.lineTo(px-18, 488); ctx.lineTo(px+18, 488); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.fillRect(px-3, 468, 6, 12);
+
+        document.getElementById('s-score').textContent = 'SCORE: ' + score;
+        document.getElementById('s-hp').textContent = '❤️'.repeat(Math.max(0, hp)) || '💀';
+      } else {
+        ctx.fillStyle = 'rgba(5,11,22,0.8)'; ctx.fillRect(60, 190, 340, 130);
+        ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 2; ctx.strokeRect(60, 190, 340, 130);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(score ? 'SHIP DESTROYED!' : 'STARLIGHT SHOOTER', 230, 236);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 14px monospace';
+        ctx.fillText(score ? `SCORE: ${score} · CLICK TO RETRY` : 'CLICK OR PRESS ENTER TO LAUNCH!', 230, 276);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', e => { keys[e.key] = true; if (e.key === 'Enter' && !alive) reset(); });
+    window.addEventListener('keyup', e => { keys[e.key] = false; });
+    cv.addEventListener('pointermove', e => {
+      const r = cv.getBoundingClientRect();
+      px = Math.max(24, Math.min(436, (e.clientX - r.left) * (cv.width / r.width)));
+    });
+    cv.addEventListener('click', () => { if (!alive) reset(); });
+    loop();
+  </script>
+</body>
+</html>
