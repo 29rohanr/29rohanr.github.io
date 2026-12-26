@@ -85,6 +85,17 @@
     .aud-title { font-family: var(--font-mono); font-size: 12px; font-weight: 800; color: #fde047; margin-bottom: 10px; letter-spacing: 0.05em; }
     .aud-live-row { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 14px; font-weight: 800; color: #e2e8f0; margin-bottom: 6px; }
     .aud-chart-img { display: block; margin: 4px auto 0; max-width: 100%; border-radius: 8px; border: 1px solid #1e3a6e; }
+    .phone-box { margin: 10px 0; padding: 14px; border-radius: 12px; background: linear-gradient(180deg, #0d2229, #08131d); border: 2px solid #34d399; box-shadow: 0 0 24px rgba(52,211,153,0.18); display: none; }
+    .phone-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .phone-avatar { width: 44px; height: 44px; border-radius: 50%; background: #10b981; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+    .phone-avatar.talking { animation: talkPulse 0.45s ease-in-out infinite alternate; box-shadow: 0 0 18px rgba(52,211,153,0.7); }
+    @keyframes talkPulse { from { transform: scale(1); } to { transform: scale(1.1); } }
+    .phone-bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 14px; margin-left: 8px; }
+    .phone-bars span { width: 3px; background: #34d399; border-radius: 2px; animation: eqBar 0.4s ease-in-out infinite alternate; }
+    .phone-bars span:nth-child(2) { animation-delay: 0.12s; }
+    .phone-bars span:nth-child(3) { animation-delay: 0.24s; }
+    @keyframes eqBar { from { height: 4px; } to { height: 14px; } }
+    .phone-text { font-family: var(--font-mono); font-size: 13px; color: #d1fae5; line-height: 1.5; }
     .kbc-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; flex-wrap: wrap; }
   </style>
 </head>
@@ -180,17 +191,18 @@
             <div class="timer-badge" id="timer-badge">⏱️ 30s</div>
           </div>
           <div class="q-box">
-            <div class="q-num mono" id="q-num">QUESTION 1 OF 17 · ₹1,000</div>
+            <div class="q-num mono" id="q-num">QUESTION 1 OF 16 · ₹1,000</div>
             <div class="q-text" id="q-text">Loading...</div>
           </div>
           <div id="ll-banner" class="ll-banner"></div>
           <div id="aud-box" class="aud-box"></div>
+          <div id="phone-box" class="phone-box"></div>
           <div class="opts" id="opts"></div>
           <div class="kbc-foot">
             <span class="stat-pill" id="safe-pill">🛡️ Safe Haven: ₹0</span>
             <div style="display:flex;gap:8px">
               <button class="btn btn-ghost" id="btn-quit">🚪 Quit &amp; Take Winnings</button>
-              <button class="btn btn-gold" id="btn-restart" style="display:none">↻ New 17-Question Game</button>
+              <button class="btn btn-gold" id="btn-restart" style="display:none">↻ New 16-Question Game</button>
             </div>
           </div>
         </div>
@@ -201,14 +213,15 @@
   <script src="shared.js"></script>
   <script>
     Arcade.mountBar('💰 KAUN BANEGA CROREPATI');
-    // Authentic 17-question KBC Money Tree: Q15 = ₹1 Crore, Q17 = ₹7 Crore!
+    // Authentic 16-question KBC Money Tree: Q15 = ₹1 Crore, Q16 = ₹7 Crore!
+    // Checkpoints ONLY at Q5 (₹10,000) and Q10 (₹3,20,000) — NO checkpoint after ₹3,20,000!
     const PRIZES = [
       '₹1,000','₹2,000','₹3,000','₹5,000','₹10,000',
       '₹20,000','₹40,000','₹80,000','₹1,60,000','₹3,20,000',
       '₹6,40,000','₹12,50,000','₹25,00,000','₹50,00,000',
-      '₹1 CRORE','₹3 CRORE','₹7 CRORE'
+      '₹1 CRORE','₹7 CRORE'
     ];
-    const SAFE_IDXS = new Set([4, 9, 14]);
+    const SAFE_IDXS = new Set([4, 9]);
 
     // 67-Question KBC Bank with steep progressive difficulty!
     // 20 Easy (Q1-5), 20 Medium (Q6-10), 17 Hard (Q11-14), 10 Ultra-Hard Jackpot (Q15-17: ₹1Cr-₹7Cr) = 67 unique questions!
@@ -294,7 +307,7 @@
     // Total = 20 + 20 + 17 + 10 = 67 unique progressively harder KBC questions!
 
     let gameQs = [], idx = 0, locked = false, doubleDipActive = false, used = {};
-    let timerId = null, timeLeft = 0, maxTime = 30, timerPaused = false, audInterval = null;
+    let timerId = null, timeLeft = 0, maxTime = 30, timerPaused = false, audInterval = null, phoneTimers = [];
     let voiceOn = localStorage.getItem('kbc_voice') !== '0';
     const SEEN_KEY = 'kbc_seen_v2';
 
@@ -400,10 +413,10 @@
     function pickSession() {
       const seen = loadSeen();
       const qs = [
-        ...drawNoRepeat(EASY_BANK, seen.e, 5),     // Q1-Q5: Easy
-        ...drawNoRepeat(MED_BANK, seen.m, 5),      // Q6-Q10: Medium
-        ...drawNoRepeat(HARD_BANK, seen.h, 4),     // Q11-Q14: Hard (₹6.4L - ₹50L)
-        ...drawNoRepeat(JACKPOT_BANK, seen.j, 3)   // Q15-Q17: Ultra-Hard Jackpot (₹1Cr - ₹7Cr!)
+        ...drawNoRepeat(EASY_BANK, seen.e, 5),     // Q1-Q5: Easy (30s)
+        ...drawNoRepeat(MED_BANK, seen.m, 5),      // Q6-Q10: Medium (60s)
+        ...drawNoRepeat(HARD_BANK, seen.h, 4),     // Q11-Q14: Hard (No Timer)
+        ...drawNoRepeat(JACKPOT_BANK, seen.j, 2)   // Q15-Q16: Ultra-Hard Jackpot (₹1Cr & ₹7Cr, No Timer)
       ];
       saveSeen(seen);
       updateUnseenPill();
@@ -413,7 +426,16 @@
     function stopTimer() {
       if (timerId) { clearInterval(timerId); timerId = null; }
       if (audInterval) { clearInterval(audInterval); audInterval = null; }
+      phoneTimers.forEach(t => clearTimeout(t));
+      phoneTimers = [];
       timerPaused = false;
+    }
+
+    function setTimerPaused(paused) {
+      timerPaused = paused;
+      const badge = document.getElementById('timer-badge');
+      if (!badge || idx >= 10) return;
+      badge.textContent = paused ? `⏸️ ${timeLeft}s` : `⏱️ ${timeLeft}s`;
     }
 
     function startQuestionTimer() {
@@ -462,7 +484,6 @@
     }
 
     function safePrize() {
-      if (idx > 14) return PRIZES[14];
       if (idx > 9) return PRIZES[9];
       if (idx > 4) return PRIZES[4];
       return '₹0';
@@ -474,12 +495,14 @@
       sfxSuspense();
       const item = gameQs[idx];
       const tierLabel = idx < 5 ? 'EASY' : (idx < 10 ? 'MEDIUM' : (idx < 14 ? 'HARD' : '🔥 CROREPATI JACKPOT'));
-      document.getElementById('q-num').textContent = `QUESTION ${idx + 1} OF 17 · ${PRIZES[idx]} · ${tierLabel}`;
+      document.getElementById('q-num').textContent = `QUESTION ${idx + 1} OF 16 · ${PRIZES[idx]} · ${tierLabel}`;
       document.getElementById('q-text').textContent = item.q;
       document.getElementById('safe-pill').textContent = `🛡️ Safe Haven: ${safePrize()}`;
       document.getElementById('ll-banner').style.display = 'none';
       const aud = document.getElementById('aud-box');
       aud.style.display = 'none'; aud.innerHTML = '';
+      const ph = document.getElementById('phone-box');
+      if (ph) { ph.style.display = 'none'; ph.innerHTML = ''; }
       const opts = document.getElementById('opts');
       const lets = ['A','B','C','D'];
       opts.innerHTML = item.o.map((t, i) => `<button class="opt-btn" data-i="${i}"><span style="color:#fde047">${lets[i]}:</span> ${t}</button>`).join('');
@@ -508,9 +531,9 @@
           setStudioMood('win');
           if (idx >= 14 || SAFE_IDXS.has(idx)) sfxCroreFanfare(); else Arcade.sfxWin();
           Arcade.saveBest('kbc', idx + 1, PRIZES[idx]);
-          if (idx === 16) {
+          if (idx === 15) {
             speakHost('Adbhut! Saat Crore! You have won Seven Crore Rupees on Kaun Banega Crorepati!');
-            endGame(`🎉 MAHA-CROREPATI!! You conquered all 17 questions and won ${PRIZES[16]}!!`);
+            endGame(`🎉 MAHA-CROREPATI!! You conquered all 16 questions and won ${PRIZES[15]}!!`);
           } else {
             const praise = idx >= 14 ? `Adbhut! Ek Crore paar! You win ${PRIZES[idx]}!` : `Sahi jawab! You win ${PRIZES[idx]}!`;
             speakHost(praise);
@@ -609,7 +632,7 @@
 
       const audBox = document.getElementById('aud-box');
       const L = ['A','B','C','D'];
-      timerPaused = true;
+      setTimerPaused(true);
       audBox.style.display = 'block';
       speakHost('Audience, please cast your votes now!');
       const voteMs = 6000 + Math.floor(Math.random() * 2500);
@@ -632,7 +655,7 @@
 
         if (elapsed >= voteMs) {
           clearInterval(audInterval); audInterval = null;
-          timerPaused = false;
+          setTimerPaused(false);
           const imgSrc = renderAudienceBarChartSvg(finalPcts, visible);
           audBox.innerHTML = `
             <div class="aud-title">📊 FINAL AUDIENCE POLL RESULTS</div>
@@ -663,14 +686,81 @@
       const wrongPool = visible.filter(x => x !== item.a);
       const chosen = (isRight || !wrongPool.length) ? item.a : wrongPool[Math.floor(Math.random() * wrongPool.length)];
       const conf = minConf + Math.floor(Math.random() * (maxConf - minConf + 1));
-      const tone = conf >= 85
-        ? `I'm ${conf}% sure it's ${L[chosen]} (${item.o[chosen]}) — lock it in!`
+      const friends = ['Aarav', 'Priya', 'Vikram', 'Ananya', 'Rohan'];
+      const friendName = friends[Math.floor(Math.random() * friends.length)];
+      const fullLine = conf >= 85
+        ? `Hello! Oh, I know this one! I'm about ${conf}% sure it's Option ${L[chosen]}, ${item.o[chosen]} — go ahead and lock it in!`
         : (conf >= 65
-          ? `Hmm, I'd say around ${conf}% confident it's ${L[chosen]} (${item.o[chosen]}).`
-          : `Ooh, tough Crorepati question! My gut says ${L[chosen]} (${item.o[chosen]}), maybe ${conf}% sure — don't risk it unless you agree!`);
-      showBanner(`📞 Friend says: "${tone}"`);
-      Arcade.sfxHit();
-      speakHost(`Your friend suggests Option ${L[chosen]} with ${conf} percent confidence.`);
+          ? `Hey! Let me think for a second... I'm roughly ${conf}% confident it's Option ${L[chosen]}, ${item.o[chosen]}.`
+          : `Whoa, tough question! If I had to guess, my gut says Option ${L[chosen]}, ${item.o[chosen]} — maybe ${conf}% sure, so be careful!`);
+
+      // Pause Ghadiyal timer while on the call!
+      setTimerPaused(true);
+      const phBox = document.getElementById('phone-box');
+      phBox.style.display = 'block';
+      phBox.innerHTML = `
+        <div class="phone-top">
+          <div class="phone-avatar">📞</div>
+          <div>
+            <div class="mono" style="font-size:12.5px;font-weight:800;color:#34d399">DIALING ${friendName.toUpperCase()}...</div>
+            <div class="mono" style="font-size:11px;color:#94a3b8">⏸️ Question timer paused during call</div>
+          </div>
+        </div>
+        <div class="phone-text">Ringing... Ringing...</div>
+      `;
+      // Ringing tones
+      Arcade.beep(440, 0.25, 'sine', 0.12);
+      phoneTimers.push(setTimeout(() => Arcade.beep(440, 0.25, 'sine', 0.12), 450));
+
+      phoneTimers.push(setTimeout(() => {
+        phBox.innerHTML = `
+          <div class="phone-top">
+            <div class="phone-avatar talking">🗣️</div>
+            <div>
+              <div class="mono" style="font-size:12.5px;font-weight:800;color:#34d399">
+                🟢 ${friendName.toUpperCase()} IS TALKING
+                <span class="phone-bars"><span></span><span></span><span></span></span>
+              </div>
+              <div class="mono" style="font-size:11px;color:#94a3b8">⏸️ Timer resumes when call ends</div>
+            </div>
+          </div>
+          <div class="phone-text" id="phone-live-text">""</div>
+        `;
+        // Speak in a distinct friend voice if Host Voice is ON
+        if (voiceOn && 'speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(fullLine);
+            u.pitch = 1.12; u.rate = 1.02;
+            window.speechSynthesis.speak(u);
+          } catch (_) {}
+        }
+        // Stream words live as the friend talks!
+        const words = fullLine.split(' ');
+        const liveEl = document.getElementById('phone-live-text');
+        let wi = 0;
+        const stepWord = () => {
+          if (wi < words.length) {
+            wi++;
+            if (liveEl) liveEl.textContent = `"${words.slice(0, wi).join(' ')}"`;
+            if (wi % 3 === 0) Arcade.beep(520 + (wi % 5) * 45, 0.03, 'triangle', 0.04);
+            phoneTimers.push(setTimeout(stepWord, 190));
+          } else {
+            // Call finished -> stop talking animation & resume timer!
+            phoneTimers.push(setTimeout(() => {
+              const av = phBox.querySelector('.phone-avatar');
+              if (av) av.classList.remove('talking');
+              const bars = phBox.querySelector('.phone-bars');
+              if (bars) bars.remove();
+              const hdr = phBox.querySelector('.phone-top .mono');
+              if (hdr) hdr.textContent = `📞 ${friendName.toUpperCase()} · CALL ENDED`;
+              setTimerPaused(false);
+              Arcade.sfxHit();
+            }, 600));
+          }
+        };
+        stepWord();
+      }, 1300));
     });
 
     document.getElementById('ll-dip').addEventListener('click', function() {
