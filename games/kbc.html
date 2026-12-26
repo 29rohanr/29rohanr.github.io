@@ -192,7 +192,7 @@
             <button class="ll-btn" id="ll-phone">📞 Phone-a-Friend</button>
             <button class="ll-btn" id="ll-dip">🎯 Double Dip</button>
             <button class="voice-btn" id="btn-voice">🎙️ Host Voice: ON</button>
-            <span class="stat-pill" id="unseen-pill" style="font-size:11px;color:#94a3b8;margin-left:auto">67-Question Bank</span>
+            <span class="stat-pill" id="unseen-pill" style="font-size:11px;color:#94a3b8;margin-left:auto">8,067-Question Bank</span>
           </div>
           <div class="timer-row">
             <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
@@ -586,28 +586,78 @@
       return chosen.map(i => shuffleOptions(bank[i]));
     }
 
+    let massiveKbcTiers = null; // 16 slots x 500 questions = 8,000 extra questions!
+    const SEEN_8K_KEY = 'kbc_seen_8k_v1';
+
+    function loadSeen8k() {
+      try { return JSON.parse(localStorage.getItem(SEEN_8K_KEY) || '{}') || {}; } catch (_) { return {}; }
+    }
+    function saveSeen8k(m) {
+      try { localStorage.setItem(SEEN_8K_KEY, JSON.stringify(m)); } catch (_) {}
+    }
+
     function updateUnseenPill() {
+      const el = document.getElementById('unseen-pill');
+      if (!el) return;
+      if (massiveKbcTiers) {
+        const s8 = loadSeen8k();
+        const usedCnt = Object.values(s8).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0);
+        const total = 67 + massiveKbcTiers.reduce((sum, arr) => sum + arr.length, 0);
+        el.textContent = `Fresh Qs: ${Math.max(0, total - usedCnt).toLocaleString()} / ${total.toLocaleString()} (500+/tier)`;
+        return;
+      }
       const seen = loadSeen();
       const totalSeen = new Set([
         ...seen.e.map(x=>'e'+x), ...seen.m.map(x=>'m'+x),
         ...seen.h.map(x=>'h'+x), ...seen.j.map(x=>'j'+x)
       ]).size;
-      const el = document.getElementById('unseen-pill');
-      if (el) el.textContent = `Fresh Qs Left: ${Math.max(0, 67 - totalSeen)}/67`;
+      el.textContent = `Fresh Qs Left: ${Math.max(0, 67 - totalSeen)}/67`;
+    }
+
+    function pickFromSlot(slotIdx, fallbackObj) {
+      if (!massiveKbcTiers || !Array.isArray(massiveKbcTiers[slotIdx]) || !massiveKbcTiers[slotIdx].length) {
+        return fallbackObj;
+      }
+      // Mix 35% handcrafted Indian KBC questions + 65% massive 500-per-tier bank!
+      if (Math.random() < 0.35) return fallbackObj;
+      const pool = massiveKbcTiers[slotIdx];
+      const s8 = loadSeen8k();
+      if (!Array.isArray(s8[slotIdx])) s8[slotIdx] = [];
+      let avail = pool.map((_, i) => i).filter(i => !s8[slotIdx].includes(i));
+      if (!avail.length) { s8[slotIdx] = []; avail = pool.map((_, i) => i); }
+      const pickI = avail[Math.floor(Math.random() * avail.length)];
+      s8[slotIdx].push(pickI);
+      saveSeen8k(s8);
+      const [q, o, a] = pool[pickI];
+      return shuffleOptions({ q, o, a });
     }
 
     function pickSession() {
       const seen = loadSeen();
-      const qs = [
+      const baseQs = [
         ...drawNoRepeat(EASY_BANK, seen.e, 5),     // Q1-Q5: Easy (30s)
         ...drawNoRepeat(MED_BANK, seen.m, 5),      // Q6-Q10: Medium (60s)
         ...drawNoRepeat(HARD_BANK, seen.h, 4),     // Q11-Q14: Hard (No Timer)
         ...drawNoRepeat(JACKPOT_BANK, seen.j, 2)   // Q15-Q16: Ultra-Hard Jackpot (₹1Cr & ₹7Cr, No Timer)
       ];
       saveSeen(seen);
+      const qs = baseQs.map((qObj, slot) => pickFromSlot(slot, qObj));
       updateUnseenPill();
       return qs;
     }
+
+    // Load all 8,000 KBC questions (500 per slot 1..16) in background
+    fetch('./data/kbc_8k.json')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (Array.isArray(data) && data.length === 16) {
+          massiveKbcTiers = data;
+          // Upgrade upcoming slots in current session too (keep current idx untouched)
+          for (let s = idx + 1; s < 16; s++) gameQs[s] = pickFromSlot(s, gameQs[s]);
+          updateUnseenPill();
+        }
+      })
+      .catch(() => {});
 
     function stopTimer() {
       if (timerId) { clearInterval(timerId); timerId = null; }

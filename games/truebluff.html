@@ -22,6 +22,7 @@
       <div class="hud-row">
         <span class="stat-pill" id="hearts">❤️❤️❤️</span>
         <span class="stat-pill" id="score" style="color:#fde047">SCORE: 0</span>
+        <span class="stat-pill" id="bank-pill" style="color:#f472b6">10,000 Statements</span>
         <span class="stat-pill" id="best" style="color:#7dd3fc">🏆 BEST: —</span>
       </div>
       <div class="fact-card">
@@ -61,25 +62,46 @@
       { t: 'There are more trees on Earth than stars in the Milky Way galaxy.', ok: true, e: 'True! Earth has ~3 trillion trees vs ~100–400 billion stars in the Milky Way.' },
       { t: 'Lightning never strikes the same place twice.', ok: false, e: 'Bluff! The Empire State Building is struck around 20–25 times every single year.' }
     ];
-    let deck = [], idx = 0, hearts = 3, score = 0, locked = false;
+    let fullBank = ITEMS.slice();
+    let seenIdx = new Set();
+    let curItem = null, hearts = 3, score = 0, locked = false;
     document.getElementById('best').textContent = '🏆 BEST: ' + Arcade.getBest('truebluff', '0');
 
+    // Load all 10,000 True or Bluff statements asynchronously!
+    fetch('./data/truebluff_10k.json')
+      .then(r => r.ok ? r.json() : null)
+      .then(arr => {
+        if (Array.isArray(arr) && arr.length > 100) {
+          fullBank = arr.map(([t, ok, e]) => ({ t, ok: Boolean(ok), e }));
+          document.getElementById('bank-pill').textContent = `${fullBank.length.toLocaleString()} Statements`;
+        }
+      })
+      .catch(() => {});
+
+    function nextStatement() {
+      if (seenIdx.size >= fullBank.length) seenIdx.clear();
+      let pick = Math.floor(Math.random() * fullBank.length);
+      let tries = 0;
+      while (seenIdx.has(pick) && tries < 40) { pick = Math.floor(Math.random() * fullBank.length); tries++; }
+      seenIdx.add(pick);
+      return fullBank[pick];
+    }
+
     function start() {
-      deck = ITEMS.slice().sort(() => Math.random()-0.5);
-      idx = 0; hearts = 3; score = 0; load();
+      hearts = 3; score = 0; load();
     }
     function load() {
       locked = false;
-      if (idx >= deck.length) deck = ITEMS.slice().sort(() => Math.random()-0.5), idx = 0;
+      curItem = nextStatement();
       document.getElementById('hearts').textContent = '❤️'.repeat(hearts) || '💀';
       document.getElementById('score').textContent = 'SCORE: ' + score;
-      document.getElementById('fact').textContent = deck[idx].t;
+      document.getElementById('fact').textContent = curItem.t;
       document.getElementById('exp').style.display = 'none';
       document.getElementById('btn-next').style.display = 'none';
     }
     function guess(val) {
-      if (locked) return; locked = true;
-      const it = deck[idx];
+      if (locked || !curItem) return; locked = true;
+      const it = curItem;
       const exp = document.getElementById('exp');
       if (val === it.ok) {
         score += 100; Arcade.sfxWin();
@@ -101,7 +123,7 @@
     }
     document.getElementById('btn-true').onclick = () => guess(true);
     document.getElementById('btn-bluff').onclick = () => guess(false);
-    document.getElementById('btn-next').onclick = () => { if (hearts <= 0) start(); else { idx++; load(); } };
+    document.getElementById('btn-next').onclick = () => { if (hearts <= 0) start(); else load(); };
     start();
   </script>
 </body>

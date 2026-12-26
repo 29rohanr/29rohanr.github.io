@@ -168,7 +168,7 @@
             <button class="ll-btn" id="ll-phone">📞 Phone a Friend</button>
             <button class="ll-btn" id="ll-switch">🔄 Switch</button>
             <button class="voice-btn" id="btn-voice">🎙️ Host Voice: ON</button>
-            <span class="stat-pill" id="unseen-pill" style="font-size:11px;color:#94a3b8;margin-left:auto">60-Question Bank</span>
+            <span class="stat-pill" id="unseen-pill" style="font-size:11px;color:#94a3b8;margin-left:auto">7,560-Question Bank</span>
           </div>
           <div class="timer-row">
             <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
@@ -510,25 +510,73 @@
       return chosen.map(i => shuffleOptions(bank[i]));
     }
 
+    let massiveMilTiers = null; // 15 slots x 500 questions = 7,500 extra questions!
+    const SEEN_7500_KEY = 'mil_seen_7500_v1';
+
+    function loadSeen7500() {
+      try { return JSON.parse(localStorage.getItem(SEEN_7500_KEY) || '{}') || {}; } catch (_) { return {}; }
+    }
+    function saveSeen7500(m) {
+      try { localStorage.setItem(SEEN_7500_KEY, JSON.stringify(m)); } catch (_) {}
+    }
+
     function updateUnseenPill() {
+      const el = document.getElementById('unseen-pill');
+      if (!el) return;
+      if (massiveMilTiers) {
+        const s7 = loadSeen7500();
+        const usedCnt = Object.values(s7).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0);
+        const total = 60 + massiveMilTiers.reduce((sum, arr) => sum + arr.length, 0);
+        el.textContent = `Fresh Qs: ${Math.max(0, total - usedCnt).toLocaleString()} / ${total.toLocaleString()} (500+/tier)`;
+        return;
+      }
       const s = loadSeen();
       const total = new Set([...s.e.map(x=>'e'+x), ...s.m.map(x=>'m'+x), ...s.h.map(x=>'h'+x), ...s.j.map(x=>'j'+x)]).size;
-      const el = document.getElementById('unseen-pill');
-      if (el) el.textContent = `Fresh Qs Left: ${Math.max(0, 60 - total)}/60`;
+      el.textContent = `Fresh Qs Left: ${Math.max(0, 60 - total)}/60`;
+    }
+
+    function pickFromSlot(slotIdx, fallbackObj) {
+      if (!massiveMilTiers || !Array.isArray(massiveMilTiers[slotIdx]) || !massiveMilTiers[slotIdx].length) {
+        return fallbackObj;
+      }
+      if (Math.random() < 0.35) return fallbackObj;
+      const pool = massiveMilTiers[slotIdx];
+      const s7 = loadSeen7500();
+      if (!Array.isArray(s7[slotIdx])) s7[slotIdx] = [];
+      let avail = pool.map((_, i) => i).filter(i => !s7[slotIdx].includes(i));
+      if (!avail.length) { s7[slotIdx] = []; avail = pool.map((_, i) => i); }
+      const pickI = avail[Math.floor(Math.random() * avail.length)];
+      s7[slotIdx].push(pickI);
+      saveSeen7500(s7);
+      const [q, o, a] = pool[pickI];
+      return shuffleOptions({ q, o, a });
     }
 
     function pickSession() {
       const seen = loadSeen();
-      const qs = [
+      const baseQs = [
         ...drawNoRepeat(EASY_BANK, seen.e, 5),     // Q1-5: Easy (30s)
         ...drawNoRepeat(MED_BANK, seen.m, 5),      // Q6-10: Medium (60s)
         ...drawNoRepeat(HARD_BANK, seen.h, 3),     // Q11-13: Hard (No Timer)
         ...drawNoRepeat(JACKPOT_BANK, seen.j, 2)   // Q14-15: $500K & $1,000,000 (No Timer)
       ];
       saveSeen(seen);
+      const qs = baseQs.map((qObj, slot) => pickFromSlot(slot, qObj));
       updateUnseenPill();
       return qs;
     }
+
+    // Load all 7,500 Millionaire questions (500 per slot 1..15) in background
+    fetch('./data/mil_7500.json')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (Array.isArray(data) && data.length === 15) {
+          massiveMilTiers = data;
+          for (let s = idx + 1; s < 15; s++) gameQs[s] = pickFromSlot(s, gameQs[s]);
+          updateUnseenPill();
+        }
+      })
+      .catch(() => {});
 
     function stopTimer() {
       if (timerId) { clearInterval(timerId); timerId = null; }
