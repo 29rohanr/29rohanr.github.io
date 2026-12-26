@@ -23,16 +23,58 @@
       background: radial-gradient(circle at 50% 0%, #581c87 0%, #1e1040 50%, #050914 100%);
     }
 
-    /* KBC Studio Stage & Hot Seat */
+    /* Photorealistic KBC Broadcast Studio Stage & Hot Seat */
     .studio-stage {
       position: relative; overflow: hidden; border-radius: 14px;
-      background: radial-gradient(ellipse at 50% 10%, rgba(56,189,248,0.22), #070e24 72%);
-      border: 2px solid #2b4578; margin-bottom: 14px; padding: 10px 14px 8px;
-      box-shadow: inset 0 0 40px rgba(0,0,0,0.55);
+      background: #070e24 url('img/kbc-studio.jpg') center/cover no-repeat;
+      border: 2px solid #f59e0b; margin-bottom: 14px; padding: 14px 16px 12px;
+      min-height: 220px; display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: inset 0 0 65px rgba(4,9,24,0.68), 0 10px 30px rgba(0,0,0,0.55);
     }
-    .studio-stage.flash-win { border-color: #fde047; box-shadow: 0 0 34px rgba(253,224,71,0.35); }
-    .studio-stage.flash-wrong { border-color: #ef4444; box-shadow: 0 0 34px rgba(239,68,68,0.35); }
-    .studio-stage.flash-lock { border-color: #f59e0b; box-shadow: 0 0 28px rgba(245,158,11,0.3); }
+    .studio-stage::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+      background: linear-gradient(180deg, rgba(6,12,30,0.45) 0%, rgba(6,12,30,0.25) 45%, rgba(6,12,30,0.88) 100%);
+    }
+    .studio-stage.flash-win { border-color: #fde047; box-shadow: inset 0 0 60px rgba(253,224,71,0.35), 0 0 38px rgba(253,224,71,0.45); }
+    .studio-stage.flash-wrong { border-color: #ef4444; box-shadow: inset 0 0 60px rgba(239,68,68,0.45), 0 0 38px rgba(239,68,68,0.45); }
+    .studio-stage.flash-lock { border-color: #f59e0b; box-shadow: inset 0 0 55px rgba(245,158,11,0.35), 0 0 32px rgba(245,158,11,0.4); }
+
+    .studio-top-row { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .host-cam {
+      display: flex; align-items: center; gap: 11px;
+      background: rgba(7, 13, 30, 0.84); border: 2px solid rgba(253,224,71,0.75);
+      border-radius: 12px; padding: 6px 12px 6px 6px; backdrop-filter: blur(6px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    }
+    .host-photo {
+      width: 64px; height: 64px; border-radius: 10px; object-fit: cover; object-position: top;
+      border: 2px solid #fde047;
+    }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(239,68,68,0.88); color: #fff; font-family: var(--font-mono);
+      font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+      letter-spacing: 0.06em;
+    }
+    .hotseat-tag {
+      background: rgba(7,13,30,0.82); border: 1.5px solid #38bdf8; color: #7dd3fc;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 5px 10px;
+      border-radius: 999px; backdrop-filter: blur(6px);
+    }
+    .hotseat-monitor {
+      background: linear-gradient(180deg, #0b1634 0%, #060d20 100%);
+      border: 3px solid #3b63a8; border-radius: 16px; padding: 14px;
+      box-shadow: inset 0 0 28px rgba(56,189,248,0.14), 0 10px 26px rgba(0,0,0,0.5);
+    }
+    .monitor-bezel {
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: var(--font-mono); font-size: 10px; font-weight: 800; color: #7dd3fc;
+      letter-spacing: 0.08em; padding-bottom: 8px; margin-bottom: 10px;
+      border-bottom: 1px solid rgba(56,189,248,0.22);
+    }
+    .cheque-real-grid { display: grid; grid-template-columns: 0.95fr 1.15fr; gap: 14px; align-items: center; text-align: left; }
+    @media (max-width: 640px) { .cheque-real-grid { grid-template-columns: 1fr; } }
+    .ipad-real-photo { width: 100%; border-radius: 10px; border: 2px solid #fde047; display: block; object-fit: cover; }
 
     .spotlight {
       position: absolute; top: -40px; width: 140px; height: 260px; pointer-events: none;
@@ -107,85 +149,33 @@
 <body class="light-normal">
   <div class="wrap" style="max-width:1000px">
     <div class="panel">
-      <!-- KBC STUDIO STAGE, HOST PORTRAIT & HOT SEAT -->
+      <!-- PHOTOREALISTIC KBC STUDIO STAGE, REAL AMITABH BACHCHAN PHOTO & HOT SEAT -->
       <div class="studio-stage" id="studio-stage">
         <div class="spotlight s1"></div>
         <div class="spotlight s2"></div>
-        <svg class="stage-svg" viewBox="0 0 760 175" xmlns="http://www.w3.org/2000/svg" aria-label="KBC Studio Stage and Hot Seat">
-          <defs>
-            <radialGradient id="kbcLogoG" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#fde047" />
-              <stop offset="65%" stop-color="#4338ca" />
-              <stop offset="100%" stop-color="#1e1b4b" />
-            </radialGradient>
-            <linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#1e3a8a" stop-opacity="0.55" />
-              <stop offset="100%" stop-color="#070e24" stop-opacity="0.95" />
-            </linearGradient>
-          </defs>
-          <!-- Glowing circular KBC studio backdrop & floor -->
-          <ellipse cx="380" cy="148" rx="330" ry="26" fill="url(#floorG)" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.45" />
-          <ellipse cx="380" cy="148" rx="215" ry="15" fill="none" stroke="#fde047" stroke-width="1.5" stroke-opacity="0.4" />
-          <!-- Iconic Center KBC Emblem -->
-          <circle cx="380" cy="64" r="46" fill="url(#kbcLogoG)" stroke="#fde047" stroke-width="3" />
-          <circle cx="380" cy="64" r="37" fill="none" stroke="#7dd3fc" stroke-width="1.5" stroke-dasharray="4 3" />
-          <text x="380" y="61" text-anchor="middle" fill="#fde047" font-size="16" font-weight="900" font-family="Silkscreen, monospace">KBC</text>
-          <text x="380" y="77" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="800" font-family="JetBrains Mono, monospace">₹7 CRORE</text>
-
-          <!-- LEFT: Iconic Host (Amitabh-inspired silver-bearded host in sharp blazer & glasses) -->
-          <g transform="translate(155, 18)">
-            <!-- Host Swivel Chair -->
-            <rect x="8" y="64" width="64" height="58" rx="14" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
-            <rect x="35" y="122" width="10" height="16" fill="#64748b" />
-            <ellipse cx="40" cy="140" rx="24" ry="5" fill="#475569" />
-            <!-- Blazer & Signature Scarf -->
-            <path d="M16 112 C16 84 64 84 64 112 Z" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" />
-            <polygon points="33,88 47,88 44,112 36,112" fill="#fde047" />
-            <!-- Head, Silver Hair, Glasses & Signature French Beard -->
-            <circle cx="40" cy="64" r="20" fill="#e6b89c" />
-            <path d="M21 60 C21 40 59 40 59 60 C55 50 25 50 21 60 Z" fill="#e2e8f0" />
-            <rect x="26" y="59" width="11" height="7" rx="2" fill="none" stroke="#0f172a" stroke-width="2" />
-            <rect x="43" y="59" width="11" height="7" rx="2" fill="none" stroke="#0f172a" stroke-width="2" />
-            <line x1="37" y1="62" x2="43" y2="62" stroke="#0f172a" stroke-width="2" />
-            <circle cx="31.5" cy="62.5" r="1.6" fill="#0f172a" />
-            <circle cx="48.5" cy="62.5" r="1.6" fill="#0f172a" />
-            <!-- Signature White French Beard -->
-            <path d="M29 73 Q40 87 51 73 Q40 77 29 73 Z" fill="#f1f5f9" />
-            <path d="M33 73 Q40 76 47 73" fill="none" stroke="#94a3b8" stroke-width="1.2" />
-            <text x="40" y="156" text-anchor="middle" fill="#fde047" font-size="10.5" font-weight="800" font-family="JetBrains Mono, monospace">HOST · AMITABH</text>
-          </g>
-
-          <!-- Center Twin Glowing Computer Monitors -->
-          <g transform="translate(310, 108)">
-            <polygon points="0,34 18,14 50,14 58,34" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
-            <polygon points="82,34 90,14 122,14 140,34" fill="#0f172a" stroke="#f59e0b" stroke-width="2" />
-            <rect x="58" y="28" width="24" height="8" fill="#1e293b" />
-          </g>
-
-          <!-- RIGHT: THE HOT SEAT (You!) -->
-          <g transform="translate(525, 18)">
-            <!-- Glowing Golden Hot Seat Chair -->
-            <rect x="8" y="64" width="64" height="58" rx="14" fill="#1f172a" stroke="#fde047" stroke-width="2.5" />
-            <rect x="35" y="122" width="10" height="16" fill="#f59e0b" />
-            <ellipse cx="40" cy="140" rx="24" ry="5" fill="#b45309" />
-            <!-- Contestant Silhouette (YOU!) -->
-            <path d="M18 112 C18 85 62 85 62 112 Z" fill="#0ea5e9" stroke="#7dd3fc" stroke-width="1.5" />
-            <circle cx="40" cy="64" r="19" fill="#fed7aa" />
-            <path d="M22 59 C23 42 57 42 58 59 C52 51 28 51 22 59 Z" fill="#1e293b" />
-            <circle cx="33" cy="63" r="2" fill="#0f172a" />
-            <circle cx="47" cy="63" r="2" fill="#0f172a" />
-            <path d="M34 71 Q40 76 46 71" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" />
-            <text x="40" y="156" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="800" font-family="JetBrains Mono, monospace">🔥 HOT SEAT · YOU</text>
-          </g>
-
-          <!-- STUDIO AUDIENCE ROW (Stands up & claps/cheers from Q12 onwards!) -->
-          <g id="studio-audience"></g>
-        </svg>
+        <div class="studio-top-row">
+          <div class="host-cam">
+            <img src="img/host-amitabh.jpg" alt="Amitabh Bachchan" class="host-photo" />
+            <div>
+              <div class="live-badge">● LIVE · KBC STUDIO</div>
+              <div class="mono" style="font-size:13px;font-weight:800;color:#fde047;margin-top:4px">AMITABH BACHCHAN</div>
+              <div class="mono" style="font-size:10.5px;color:#cbd5e1">Host · Kaun Banega Crorepati</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+            <span class="hotseat-tag">🔥 HOT SEAT · YOU ARE SEATED</span>
+            <span id="aud-crowd-pill" class="hotseat-tag" style="border-color:#fde047;color:#fde047">👥 LIVE STUDIO AUDIENCE</span>
+          </div>
+        </div>
         <div id="host-speech" class="host-speech">🎙️ "Deviyon aur Sajjanon, swagat hai aapka Kaun Banega Crorepati mein! Let's begin!"</div>
       </div>
 
       <div class="kbc-grid">
-        <div>
+        <div class="hotseat-monitor">
+          <div class="monitor-bezel">
+            <span>🖥️ HOT SEAT INTERACTIVE SCREEN · CLICK YOUR ANSWER BELOW</span>
+            <span style="color:#fde047">KBC COMPUTER JI</span>
+          </div>
           <div class="lifelines">
             <button class="ll-btn" id="ll-50">✂️ 50:50</button>
             <button class="ll-btn" id="ll-aud">📊 Audience Poll</button>
@@ -372,78 +362,32 @@
     }
 
     function renderStudioAudience(standingCount = 0) {
-      const g = document.getElementById('studio-audience');
-      if (!g) return;
-      // 12 audience members positioned across the left & right studio gallery
-      const xs = [26, 52, 78, 104, 130, 260, 498, 628, 654, 680, 706, 732];
-      // Pick which indices stand up (spread evenly across both sides as count rises 4 -> 6 -> 8 -> 10 -> 12)
-      const order = [5, 6, 4, 7, 3, 8, 2, 9, 1, 10, 0, 11];
-      const standingSet = new Set(order.slice(0, standingCount));
-      g.innerHTML = xs.map((x, i) => {
-        const up = standingSet.has(i);
-        const y = up ? 124 : 136;
-        const col = up ? '#fde047' : '#334155';
-        const head = up ? '#fef08a' : '#475569';
-        const arms = up ? `<line x1="${x-8}" y1="${y+4}" x2="${x-12}" y2="${y-6}" stroke="#fde047" stroke-width="2" stroke-linecap="round"/><line x1="${x+8}" y1="${y+4}" x2="${x+12}" y2="${y-6}" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>` : '';
-        return `<g class="aud-person${up ? ' standing' : ''}" style="animation-delay:${(i % 4) * 0.08}s">
-          <circle cx="${x}" cy="${y - 4}" r="5.5" fill="${head}" />
-          <path d="M${x-7} ${y+14} C${x-7} ${y+3} ${x+7} ${y+3} ${x+7} ${y+14} Z" fill="${col}" />
-          ${arms}
-        </g>`;
-      }).join('');
+      const pill = document.getElementById('aud-crowd-pill');
+      if (!pill) return;
+      if (standingCount <= 0) {
+        pill.textContent = '👥 LIVE STUDIO AUDIENCE';
+        pill.style.background = 'rgba(7,13,30,0.82)';
+      } else if (standingCount >= 12) {
+        pill.textContent = '👏🙌 FULL STUDIO STANDING OVATION!!';
+        pill.style.background = 'rgba(245,158,11,0.35)';
+      } else {
+        pill.textContent = `👏🙌 ${standingCount * 15}+ AUDIENCE STANDING & CHEERING!`;
+        pill.style.background = 'rgba(245,158,11,0.28)';
+      }
     }
 
     function buildIpadChequeSvg(typedAmount, sent) {
       const statusTxt = sent ? '✅ DIGITAL TRANSFER SENT TO YOUR ACCOUNT!' : '⌨️ TYPING PRIZE AMOUNT ON IPAD...';
       const statusCol = sent ? '#34d399' : '#fde047';
-      const arrowCol = sent ? '#34d399' : '#38bdf8';
-      return `<svg class="cheque-svg" viewBox="0 0 640 205" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="chBg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#17123b"/>
-            <stop offset="100%" stop-color="#09152c"/>
-          </linearGradient>
-        </defs>
-        <rect width="640" height="205" fill="url(#chBg)" />
-        <!-- Left: Amitabh Bachchan holding & typing on glowing iPad -->
-        <g transform="translate(26, 18)">
-          <circle cx="56" cy="46" r="22" fill="#e6b89c" />
-          <path d="M35 42 C35 20 77 20 77 42 C72 31 40 31 35 42 Z" fill="#e2e8f0" />
-          <rect x="41" y="40" width="12" height="8" rx="2" fill="none" stroke="#0f172a" stroke-width="2" />
-          <rect x="59" y="40" width="12" height="8" rx="2" fill="none" stroke="#0f172a" stroke-width="2" />
-          <line x1="53" y1="44" x2="59" y2="44" stroke="#0f172a" stroke-width="2" />
-          <path d="M44 56 Q56 71 68 56 Q56 60 44 56 Z" fill="#f8fafc" />
-          <path d="M22 118 C22 76 90 76 90 118 Z" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" />
-          <polygon points="48,78 64,78 60,108 52,108" fill="#fde047" />
-          <!-- Glowing iPad in his hands -->
-          <rect x="64" y="80" width="112" height="72" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5" />
-          <rect x="70" y="86" width="100" height="58" rx="4" fill="#071226" />
-          <text x="120" y="102" text-anchor="middle" fill="#7dd3fc" font-size="8.5" font-weight="800" font-family="JetBrains Mono, monospace">KBC DIGITAL PAY</text>
-          <text x="120" y="122" text-anchor="middle" fill="#fde047" font-size="13" font-weight="800" font-family="JetBrains Mono, monospace">${typedAmount || '₹'}</text>
-          <rect x="92" y="129" width="56" height="12" rx="4" fill="${sent ? '#16a34a' : '#f59e0b'}" />
-          <text x="120" y="138" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800" font-family="JetBrains Mono, monospace">${sent ? 'SENT ✓' : 'SENDING...'}</text>
-          <text x="56" y="168" text-anchor="middle" fill="#fde047" font-size="10" font-weight="800" font-family="JetBrains Mono, monospace">AMITABH BACHCHAN</text>
-        </g>
-
-        <!-- Transfer Arrow -->
-        <g transform="translate(216, 94)">
-          <line x1="0" y1="12" x2="64" y2="12" stroke="${arrowCol}" stroke-width="3" stroke-dasharray="6 4" />
-          <polygon points="62,4 78,12 62,20" fill="${arrowCol}" />
-          <text x="38" y="34" text-anchor="middle" fill="${arrowCol}" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">${sent ? 'TRANSFERRED' : 'TYPING...'}</text>
-        </g>
-
-        <!-- Right: Official KBC Golden Digital Cheque -->
-        <g transform="translate(308, 28)">
-          <rect width="308" height="146" rx="12" fill="#0c1a38" stroke="#fde047" stroke-width="2.5" />
-          <rect x="10" y="10" width="288" height="24" rx="5" fill="rgba(253,224,71,0.14)" />
-          <text x="154" y="26" text-anchor="middle" fill="#fde047" font-size="11.5" font-weight="800" font-family="Silkscreen, monospace">KBC OFFICIAL PRIZE CHEQUE</text>
-          <text x="20" y="58" fill="#94a3b8" font-size="10" font-weight="700" font-family="JetBrains Mono, monospace">PAY TO:</text>
-          <text x="80" y="58" fill="#ffffff" font-size="12" font-weight="800" font-family="JetBrains Mono, monospace">HOT SEAT CONTESTANT (YOU)</text>
-          <text x="20" y="84" fill="#94a3b8" font-size="10" font-weight="700" font-family="JetBrains Mono, monospace">AMOUNT:</text>
-          <text x="154" y="114" text-anchor="middle" fill="#fde047" font-size="26" font-weight="900" font-family="JetBrains Mono, monospace">${typedAmount || '₹0'}</text>
-          <text x="154" y="135" text-anchor="middle" fill="${statusCol}" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">${statusTxt}</text>
-        </g>
-      </svg>`;
+      return `<div class="cheque-real-grid">
+        <img src="img/kbc-ipad.jpg" alt="Host sending KBC prize on iPad" class="ipad-real-photo" />
+        <div style="background:#0c1a38;border:2px solid #fde047;border-radius:12px;padding:14px">
+          <div class="mono" style="font-size:11px;font-weight:800;color:#fde047;background:rgba(253,224,71,0.14);padding:5px 8px;border-radius:6px;text-align:center;margin-bottom:10px">KBC OFFICIAL DIGITAL CHEQUE</div>
+          <div class="mono" style="font-size:11px;color:#94a3b8">PAY TO: <strong style="color:#fff">HOT SEAT WINNER (YOU)</strong></div>
+          <div class="mono" style="font-size:28px;font-weight:900;color:#fde047;text-align:center;margin:12px 0">${typedAmount || '₹'}</div>
+          <div class="mono" style="font-size:11px;font-weight:800;color:${statusCol};text-align:center">${statusTxt}</div>
+        </div>
+      </div>`;
     }
 
     function showIpadTransfer(amountStr) {

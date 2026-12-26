@@ -336,11 +336,20 @@
       grad.addColorStop(0, L.sky1); grad.addColorStop(1, L.sky2);
       ctx.fillStyle = grad; ctx.fillRect(0, 0, cv.width, cv.height);
 
-      // Decorative clouds
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      // Layered parallax hills & decorative clouds
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      for (let i = 0; i < 6; i++) {
+        const hx = ((i * 260 - camX * 0.25) % 1000 + 1000) % 1000 - 120;
+        ctx.beginPath(); ctx.arc(hx + 80, 340, 95, Math.PI, 0); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
       for (let i = 0; i < 8; i++) {
         const cx = ((i * 220 - camX * 0.35) % 900 + 900) % 900 - 80;
-        ctx.fillRect(cx, 44 + (i%3)*28, 64, 18); ctx.fillRect(cx+14, 34 + (i%3)*28, 36, 14);
+        ctx.beginPath();
+        ctx.arc(cx + 16, 52 + (i%3)*26, 14, 0, Math.PI*2);
+        ctx.arc(cx + 34, 46 + (i%3)*26, 17, 0, Math.PI*2);
+        ctx.arc(cx + 52, 52 + (i%3)*26, 13, 0, Math.PI*2);
+        ctx.fill();
       }
 
       if (state === 'play') {
@@ -441,22 +450,70 @@
         ctx.fillStyle = '#ef4444'; ctx.fillRect(m.x, m.y, m.w, 14);
         ctx.fillStyle = '#fde68a'; ctx.fillRect(m.x+5, m.y+14, m.w-10, 12);
       }
-      // Enemies (Classic Brown Goombas + Fast Crimson Elite Goombas on harder worlds!)
+      // Enemies (Detailed Goombas with angry eyebrows, fangs & animated waddling feet!)
+      const waddle = Math.sin(performance.now() * 0.015) * 3;
       for (const e of ents) {
         if (!e.alive) continue;
-        ctx.fillStyle = e.fast ? '#dc2626' : '#78350f'; ctx.beginPath(); ctx.arc(e.x+14, e.y+12, 13, Math.PI, 0); ctx.fill();
-        ctx.fillRect(e.x+4, e.y+12, 20, 14);
-        ctx.fillStyle = '#fff'; ctx.fillRect(e.x+7, e.y+10, 5, 5); ctx.fillRect(e.x+16, e.y+10, 5, 5);
-        ctx.fillStyle = '#000'; ctx.fillRect(e.x+9, e.y+12, 2, 3); ctx.fillRect(e.x+17, e.y+12, 2, 3);
+        ctx.fillStyle = e.fast ? '#dc2626' : '#854d0e';
+        ctx.beginPath(); ctx.arc(e.x + 14, e.y + 13, 14, Math.PI, 0); ctx.fill();
+        ctx.fillRect(e.x + 3, e.y + 13, 22, 8);
+        // Tan stem & waddling brown shoes
+        ctx.fillStyle = '#fde68a'; ctx.fillRect(e.x + 7, e.y + 19, 14, 6);
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(e.x + 4, e.y + 23 + (waddle > 0 ? -1 : 1), 8, 5);
+        ctx.fillRect(e.x + 16, e.y + 23 + (waddle > 0 ? 1 : -1), 8, 5);
+        // Expressive angry eyes & eyebrows
+        ctx.fillStyle = '#fff'; ctx.fillRect(e.x + 6, e.y + 9, 6, 6); ctx.fillRect(e.x + 16, e.y + 9, 6, 6);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(e.x + 8, e.y + 11, 2.5, 3.5); ctx.fillRect(e.x + 17.5, e.y + 11, 2.5, 3.5);
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(e.x+5, e.y+8); ctx.lineTo(e.x+12, e.y+11); ctx.moveTo(e.x+23, e.y+8); ctx.lineTo(e.x+16, e.y+11); ctx.stroke();
       }
 
-      // Player (Customizable Cap & Overalls Color from ⚙️ Settings!)
+      // Player (Detailed Mario Character with Face, Eyes, Nose, Mustache, Cap 'M', Overalls, White Gloves & Running Legs!)
       if (invuln % 6 < 4) {
         const st = Arcade.getSettings();
-        ctx.fillStyle = st.playerColor || '#ef4444'; ctx.fillRect(p.x, p.y, p.w, 10); // custom cap
-        ctx.fillStyle = '#fed7aa'; ctx.fillRect(p.x+3, p.y+9, p.w-6, 10); // face
-        ctx.fillStyle = st.accentColor || '#2563eb'; ctx.fillRect(p.x+2, p.y+18, p.w-4, p.h-18); // custom overalls
-        ctx.fillStyle = '#fde047'; ctx.fillRect(p.x+7, p.y+21, 3, 3); ctx.fillRect(p.x+16, p.y+21, 3, 3);
+        const capCol = st.playerColor || '#ef4444';
+        const ovCol = st.accentColor || '#2563eb';
+        const runSwing = Math.abs(p.vx) > 0.5 && p.onGround ? Math.sin(performance.now() * 0.022) * 4 : 0;
+
+        ctx.save();
+        ctx.translate(p.x + p.w / 2, p.y);
+        if (p.face < 0) ctx.scale(-1, 1);
+
+        // Red Cap + Visor Brim + White 'M' Emblem
+        ctx.fillStyle = capCol;
+        ctx.fillRect(-11, 0, 22, 8);
+        ctx.fillRect(-10, 5, 25, 4); // forward cap brim
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(2, 4, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = capCol; ctx.font = 'bold 6px monospace'; ctx.textAlign = 'center'; ctx.fillText('M', 2, 6);
+
+        // Face, Brown Hair/Sideburn, Expressive Eye, Nose & Iconic Mustache!
+        ctx.fillStyle = '#fed7aa'; ctx.fillRect(-9, 9, 19, 10);
+        ctx.fillStyle = '#5c2d0c'; ctx.fillRect(-11, 9, 5, 7); // hair & sideburn
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(2, 10, 4, 4);  // eye white
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(4, 11, 2, 3);  // pupil
+        ctx.fillStyle = '#fdba74'; ctx.fillRect(8, 12, 5, 4);  // rounded nose
+        ctx.fillStyle = '#3b1d08'; ctx.fillRect(1, 15, 11, 3); // classic dark mustache!
+
+        // Red Shirt + Blue Overalls + Shiny Gold Buttons
+        const bodyH = p.h - 24;
+        ctx.fillStyle = capCol; ctx.fillRect(-11, 19, 22, bodyH);
+        ctx.fillStyle = ovCol; ctx.fillRect(-8, 20, 16, bodyH + 1);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-5, 22, 3, 3); ctx.fillRect(3, 22, 3, 3);
+
+        // White Glove (raises fist upward when jumping!)
+        ctx.fillStyle = '#ffffff';
+        if (!p.onGround) ctx.fillRect(8, 12, 6, 6);
+        else ctx.fillRect(8 + runSwing * 0.4, 21, 5, 5);
+
+        // Animated Brown Boots
+        ctx.fillStyle = '#5c2d0c';
+        ctx.fillRect(-10 + runSwing, p.h - 5, 9, 5);
+        ctx.fillRect(1 - runSwing, p.h - 5, 9, 5);
+
+        ctx.restore();
       }
 
       // Popups
