@@ -47,7 +47,7 @@
             <button class="ll-btn" id="ll-aud">📊 Audience Poll</button>
             <button class="ll-btn" id="ll-phone">📞 Phone-a-Friend</button>
             <button class="ll-btn" id="ll-dip">🎯 Double Dip</button>
-            <span class="stat-pill" style="font-size:11px;color:#94a3b8;margin-left:auto">67-Question Bank</span>
+            <span class="stat-pill" id="unseen-pill" style="font-size:11px;color:#94a3b8;margin-left:auto">67-Question Bank</span>
           </div>
           <div class="timer-row">
             <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
@@ -163,10 +163,61 @@
 
     let gameQs = [], idx = 0, locked = false, doubleDipActive = false, used = {};
     let timerId = null, timeLeft = 0, maxTime = 30;
+    const SEEN_KEY = 'kbc_seen_v1';
+
+    function loadSeen() {
+      try {
+        const d = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}');
+        return { e: Array.isArray(d.e) ? d.e : [], m: Array.isArray(d.m) ? d.m : [], h: Array.isArray(d.h) ? d.h : [] };
+      } catch (_) { return { e: [], m: [], h: [] }; }
+    }
+
+    function saveSeen(seen) {
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (_) {}
+    }
+
+    function drawNoRepeat(bank, seenList, count) {
+      let pool = bank.map((_, i) => i).filter(i => !seenList.includes(i));
+      const chosen = [];
+      const shuffle = (arr) => arr.sort(() => Math.random() - 0.5);
+      shuffle(pool);
+      while (chosen.length < count && pool.length > 0) {
+        const i = pool.pop();
+        chosen.push(i);
+        seenList.push(i);
+      }
+      // Only recycle once every single question in this tier has been played!
+      if (chosen.length < count) {
+        seenList.length = 0;
+        let fresh = bank.map((_, i) => i).filter(i => !chosen.includes(i));
+        shuffle(fresh);
+        while (chosen.length < count && fresh.length > 0) {
+          const i = fresh.pop();
+          chosen.push(i);
+          seenList.push(i);
+        }
+      }
+      return chosen.map(i => bank[i]);
+    }
+
+    function updateUnseenPill() {
+      const seen = loadSeen();
+      const totalSeen = new Set([...seen.e.map(x=>'e'+x), ...seen.m.map(x=>'m'+x), ...seen.h.map(x=>'h'+x)]).size;
+      const rem = Math.max(0, 67 - totalSeen);
+      const el = document.getElementById('unseen-pill');
+      if (el) el.textContent = `Fresh Qs Left: ${rem}/67`;
+    }
 
     function pickSession() {
-      const sh = (arr) => arr.slice().sort(() => Math.random() - 0.5);
-      return [...sh(EASY_BANK).slice(0, 5), ...sh(MED_BANK).slice(0, 5), ...sh(HARD_BANK).slice(0, 7)];
+      const seen = loadSeen();
+      const qs = [
+        ...drawNoRepeat(EASY_BANK, seen.e, 5),
+        ...drawNoRepeat(MED_BANK, seen.m, 5),
+        ...drawNoRepeat(HARD_BANK, seen.h, 7)
+      ];
+      saveSeen(seen);
+      updateUnseenPill();
+      return qs;
     }
 
     function stopTimer() {
@@ -294,15 +345,22 @@
       if (locked || used.aud) return;
       used.aud = true; this.disabled = true;
       const a = gameQs[idx].a;
+      const visible = [0,1,2,3].filter(i => !document.querySelector(`.opt-btn[data-i="${i}"]`)?.classList.contains('eliminated'));
+      // Audience consensus scales down with difficulty
+      const baseMin = idx < 5 ? 68 : (idx < 10 ? 52 : (idx < 14 ? 40 : 34));
+      const baseSpan = idx < 5 ? 20 : 18;
       const pcts = [0,0,0,0];
-      pcts[a] = 56 + Math.floor(Math.random() * 24);
-      let rem = 100 - pcts[a];
-      [0,1,2,3].filter(x => x !== a).forEach((w, k) => {
-        const v = k === 2 ? rem : Math.floor(Math.random() * (rem + 1));
+      const rightPick = Math.random() < (idx < 5 ? 0.95 : (idx < 10 ? 0.85 : 0.72));
+      const fav = rightPick ? a : visible.filter(x => x !== a)[0] ?? a;
+      pcts[fav] = baseMin + Math.floor(Math.random() * baseSpan);
+      let rem = 100 - pcts[fav];
+      const others = visible.filter(x => x !== fav);
+      others.forEach((w, k) => {
+        const v = k === others.length - 1 ? rem : Math.floor(Math.random() * (rem + 1));
         pcts[w] = v; rem -= v;
       });
       const L = ['A','B','C','D'];
-      showBanner('📊 Audience Poll: ' + pcts.map((p, k) => `${L[k]} ${p}%`).join('  |  '));
+      showBanner('📊 Audience Poll: ' + visible.map(k => `${L[k]} ${pcts[k]}%`).join('  |  '));
       Arcade.sfxHit();
     });
 
@@ -311,7 +369,24 @@
       used.phone = true; this.disabled = true;
       const item = gameQs[idx];
       const L = ['A','B','C','D'];
-      showBanner(`📞 Friend says: "I'm about 85% sure it's ${L[item.a]} (${item.o[item.a]}) — lock it in!"`);
+      const visible = [0,1,2,3].filter(i => !document.querySelector(`.opt-btn[data-i="${i}"]`)?.classList.contains('eliminated'));
+      // Accuracy & confidence realistically scale with KBC difficulty (right most of the time, not always!)
+      let accChance, minConf, maxConf;
+      if (idx < 5)       { accChance = 0.94; minConf = 86; maxConf = 98; }
+      else if (idx < 10) { accChance = 0.82; minConf = 68; maxConf = 88; }
+      else if (idx < 14) { accChance = 0.68; minConf = 52; maxConf = 76; }
+      else               { accChance = 0.56; minConf = 40; maxConf = 66; }
+
+      const isRight = Math.random() < accChance;
+      const wrongPool = visible.filter(x => x !== item.a);
+      const chosen = (isRight || !wrongPool.length) ? item.a : wrongPool[Math.floor(Math.random() * wrongPool.length)];
+      const conf = minConf + Math.floor(Math.random() * (maxConf - minConf + 1));
+      const tone = conf >= 85
+        ? `I'm ${conf}% sure it's ${L[chosen]} (${item.o[chosen]}) — lock it in!`
+        : (conf >= 65
+          ? `Hmm, I'd say around ${conf}% confident it's ${L[chosen]} (${item.o[chosen]}).`
+          : `Ooh, tough Crorepati question! My gut says ${L[chosen]} (${item.o[chosen]}), maybe ${conf}% sure — don't risk it unless you agree!`);
+      showBanner(`📞 Friend says: "${tone}"`);
       Arcade.sfxHit();
     });
 
