@@ -473,21 +473,49 @@
       typeNext();
     }
 
-    // Host Voice (Web Speech API — deep authoritative Amitabh-style cadence)
+    // Host Voice (Web Speech API — prioritizes authentic Indian / Hindi accent: en-IN / hi-IN!)
+    let cachedVoices = [];
+    function refreshVoices() {
+      if (!('speechSynthesis' in window)) return;
+      cachedVoices = window.speechSynthesis.getVoices() || [];
+    }
+    if ('speechSynthesis' in window) {
+      refreshVoices();
+      window.speechSynthesis.onvoiceschanged = refreshVoices;
+    }
+
+    function pickIndianVoice() {
+      if (!cachedVoices.length) refreshVoices();
+      return (
+        // 1. Best: Natural Indian English male/neural voices (Prabhat, Ravi, Rishi, Google en-IN)
+        cachedVoices.find(v => /en[-_]IN/i.test(v.lang) && /prabhat|ravi|rishi|male|google/i.test(v.name)) ||
+        // 2. Any Indian English voice (Heera, Neerja, etc.)
+        cachedVoices.find(v => /en[-_]IN/i.test(v.lang)) ||
+        // 3. Native Hindi voice (Google हिन्दी, Microsoft Madhur / Hemant / Swara — speaks English with authentic Hindi accent!)
+        cachedVoices.find(v => /hi[-_]IN/i.test(v.lang) && /madhur|hemant|male|google/i.test(v.name)) ||
+        cachedVoices.find(v => /hi[-_]IN/i.test(v.lang)) ||
+        // 4. Any voice with India / Hindi in its name
+        cachedVoices.find(v => /india|hindi/i.test(v.name)) ||
+        null
+      );
+    }
+
     function speakHost(text) {
       document.getElementById('host-speech').textContent = `🎙️ "${text}"`;
       if (!voiceOn || !('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(text);
-        const voices = window.speechSynthesis.getVoices();
-        const pref = voices.find(v => /en-IN/i.test(v.lang) && /male|ravi|prabhat|google/i.test(v.name))
-          || voices.find(v => /en-IN/i.test(v.lang))
-          || voices.find(v => /en-GB/i.test(v.lang))
-          || voices[0];
-        if (pref) u.voice = pref;
-        u.pitch = 0.72;
-        u.rate = 0.94;
+        const pref = pickIndianVoice();
+        if (pref) {
+          u.voice = pref;
+          u.lang = pref.lang;
+        } else {
+          u.lang = 'en-IN';
+        }
+        // Natural warm baritone (avoid robotic over-pitched distortion)
+        u.pitch = 0.90;
+        u.rate = 0.95;
         u.volume = 0.95;
         window.speechSynthesis.speak(u);
       } catch (_) {}
@@ -893,12 +921,16 @@
           </div>
           <div class="phone-text" id="phone-live-text">""</div>
         `;
-        // Speak in a distinct friend voice if Host Voice is ON
+        // Speak in a distinct Indian-accented friend voice if Host Voice is ON
         if (voiceOn && 'speechSynthesis' in window) {
           try {
             window.speechSynthesis.cancel();
             const u = new SpeechSynthesisUtterance(fullLine);
-            u.pitch = 1.12; u.rate = 1.02;
+            const inVoices = cachedVoices.filter(v => /en[-_]IN|hi[-_]IN/i.test(v.lang));
+            const friendVoice = inVoices.length > 1 ? inVoices[1] : inVoices[0];
+            if (friendVoice) { u.voice = friendVoice; u.lang = friendVoice.lang; }
+            else u.lang = 'en-IN';
+            u.pitch = 1.06; u.rate = 1.0;
             window.speechSynthesis.speak(u);
           } catch (_) {}
         }
