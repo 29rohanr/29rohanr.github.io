@@ -7,6 +7,51 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="shared.css" />
   <style>
+    body {
+      transition: background 0.6s ease;
+    }
+    body.light-normal {
+      background: radial-gradient(circle at 50% 0%, #1e1b5e 0%, #0b1433 52%, #050914 100%);
+    }
+    body.light-win {
+      background: radial-gradient(circle at 50% 0%, #4d3808 0%, #162447 55%, #050914 100%);
+    }
+    body.light-wrong {
+      background: radial-gradient(circle at 50% 0%, #4c1118 0%, #190d24 55%, #050914 100%);
+    }
+    body.light-crore {
+      background: radial-gradient(circle at 50% 0%, #581c87 0%, #1e1040 50%, #050914 100%);
+    }
+
+    /* KBC Studio Stage & Hot Seat */
+    .studio-stage {
+      position: relative; overflow: hidden; border-radius: 14px;
+      background: radial-gradient(ellipse at 50% 10%, rgba(56,189,248,0.22), #070e24 72%);
+      border: 2px solid #2b4578; margin-bottom: 14px; padding: 10px 14px 8px;
+      box-shadow: inset 0 0 40px rgba(0,0,0,0.55);
+    }
+    .studio-stage.flash-win { border-color: #fde047; box-shadow: 0 0 34px rgba(253,224,71,0.35); }
+    .studio-stage.flash-wrong { border-color: #ef4444; box-shadow: 0 0 34px rgba(239,68,68,0.35); }
+    .studio-stage.flash-lock { border-color: #f59e0b; box-shadow: 0 0 28px rgba(245,158,11,0.3); }
+
+    .spotlight {
+      position: absolute; top: -40px; width: 140px; height: 260px; pointer-events: none;
+      background: linear-gradient(180deg, rgba(125,211,252,0.22), rgba(125,211,252,0));
+      transform-origin: top center; filter: blur(4px);
+    }
+    .spotlight.s1 { left: 16%; animation: sweepL 5.5s ease-in-out infinite alternate; }
+    .spotlight.s2 { right: 16%; animation: sweepR 6.2s ease-in-out infinite alternate; background: linear-gradient(180deg, rgba(253,224,71,0.18), rgba(253,224,71,0)); }
+    @keyframes sweepL { from { transform: rotate(-22deg); } to { transform: rotate(16deg); } }
+    @keyframes sweepR { from { transform: rotate(22deg); } to { transform: rotate(-16deg); } }
+
+    .stage-svg { display: block; width: 100%; max-height: 158px; position: relative; z-index: 2; }
+    .host-speech {
+      position: relative; z-index: 3; margin-top: 6px; padding: 8px 12px;
+      border-radius: 10px; background: rgba(9, 18, 40, 0.88);
+      border: 1px solid rgba(253,224,71,0.45);
+      font-family: var(--font-mono); font-size: 12px; color: #fef08a; text-align: center;
+    }
+
     .kbc-grid { display: grid; grid-template-columns: 1.55fr 0.72fr; gap: 16px; }
     @media (max-width: 780px) { .kbc-grid { grid-template-columns: 1fr; } }
     .prize-ladder { display: flex; flex-direction: column-reverse; gap: 3px; background: #091224; padding: 10px; border-radius: 12px; border: 1px solid #22395d; }
@@ -14,36 +59,112 @@
     .p-step.safe { color: #fde047; font-weight: 800; }
     .p-step.done { color: #34d399; }
     .p-step.curr { background: linear-gradient(90deg, #f59e0b, #d97706); color: #fff; font-weight: 800; }
-    .lifelines { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-    .ll-btn { padding: 7px 11px; border-radius: 999px; border: 1.5px solid #f59e0b; background: rgba(245,158,11,0.14); color: #fde047; font-family: var(--font-mono); font-size: 11.5px; font-weight: 800; cursor: pointer; }
+    .lifelines { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; align-items: center; }
+    .ll-btn { padding: 6px 10px; border-radius: 999px; border: 1.5px solid #f59e0b; background: rgba(245,158,11,0.14); color: #fde047; font-family: var(--font-mono); font-size: 11px; font-weight: 800; cursor: pointer; }
     .ll-btn:disabled { opacity: 0.3; text-decoration: line-through; cursor: default; }
+    .voice-btn { padding: 6px 10px; border-radius: 999px; border: 1.5px solid #38bdf8; background: rgba(56,189,248,0.14); color: #7dd3fc; font-family: var(--font-mono); font-size: 11px; font-weight: 800; cursor: pointer; }
     .timer-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
     .timer-bar { flex: 1; height: 8px; border-radius: 999px; background: #14223d; overflow: hidden; }
     .timer-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #38bdf8, #fde047); transition: width 0.25s linear; }
     .timer-fill.warn { background: #ef4444; }
-    .timer-badge { font-family: var(--font-mono); font-size: 13px; font-weight: 800; color: #fde047; min-width: 95px; text-align: right; }
+    .timer-badge { font-family: var(--font-mono); font-size: 13px; font-weight: 800; color: #fde047; min-width: 98px; text-align: right; }
     .timer-badge.warn { color: #f87171; }
-    .q-box { background: linear-gradient(180deg, #121c3a, #0b1429); border: 2px solid #f59e0b; border-radius: 14px; padding: 18px; margin-bottom: 14px; text-align: center; }
+    .q-box { background: linear-gradient(180deg, #121c3a, #0b1429); border: 2px solid #f59e0b; border-radius: 14px; padding: 16px; margin-bottom: 12px; text-align: center; }
     .q-num { font-size: 11.5px; color: #fde047; font-weight: 800; margin-bottom: 6px; }
-    .q-text { font-size: 17px; font-weight: 700; line-height: 1.45; }
+    .q-text { font-size: 16.5px; font-weight: 700; line-height: 1.45; }
     .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 540px) { .opts { grid-template-columns: 1fr; } }
     .opt-btn { text-align: left; padding: 13px 14px; border-radius: 10px; border: 1.5px solid #2b4570; background: #0d1a33; color: #fff; font-family: var(--font-mono); font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.14s; }
     .opt-btn:hover:not(:disabled) { border-color: #fde047; background: rgba(245,158,11,0.16); }
-    .opt-btn.correct { background: rgba(34,197,94,0.28); border-color: #22c55e; color: #86efac; }
-    .opt-btn.wrong { background: rgba(239,68,68,0.28); border-color: #ef4444; color: #fecaca; }
+    .opt-btn.locked { background: rgba(245,158,11,0.34); border-color: #fde047; color: #fef08a; }
+    .opt-btn.correct { background: rgba(34,197,94,0.3); border-color: #22c55e; color: #86efac; }
+    .opt-btn.wrong { background: rgba(239,68,68,0.3); border-color: #ef4444; color: #fecaca; }
     .opt-btn.eliminated { opacity: 0.2; pointer-events: none; }
-    .ll-banner { margin: 12px 0; padding: 12px; border-radius: 10px; background: rgba(56,189,248,0.12); border: 1px solid #38bdf8; font-family: var(--font-mono); font-size: 12.5px; color: #bae6fd; display: none; }
-    .aud-box { margin: 12px 0; padding: 14px; border-radius: 12px; background: linear-gradient(180deg, #0b1833, #071022); border: 2px solid #38bdf8; box-shadow: 0 0 24px rgba(56,189,248,0.18); display: none; text-align: center; }
+    .ll-banner { margin: 10px 0; padding: 11px; border-radius: 10px; background: rgba(56,189,248,0.12); border: 1px solid #38bdf8; font-family: var(--font-mono); font-size: 12.5px; color: #bae6fd; display: none; }
+    .aud-box { margin: 10px 0; padding: 14px; border-radius: 12px; background: linear-gradient(180deg, #0b1833, #071022); border: 2px solid #38bdf8; box-shadow: 0 0 24px rgba(56,189,248,0.18); display: none; text-align: center; }
     .aud-title { font-family: var(--font-mono); font-size: 12px; font-weight: 800; color: #fde047; margin-bottom: 10px; letter-spacing: 0.05em; }
     .aud-live-row { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 14px; font-weight: 800; color: #e2e8f0; margin-bottom: 6px; }
     .aud-chart-img { display: block; margin: 4px auto 0; max-width: 100%; border-radius: 8px; border: 1px solid #1e3a6e; }
-    .kbc-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 10px; flex-wrap: wrap; }
+    .kbc-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; flex-wrap: wrap; }
   </style>
 </head>
-<body>
-  <div class="wrap" style="max-width:980px">
+<body class="light-normal">
+  <div class="wrap" style="max-width:1000px">
     <div class="panel">
+      <!-- KBC STUDIO STAGE, HOST PORTRAIT & HOT SEAT -->
+      <div class="studio-stage" id="studio-stage">
+        <div class="spotlight s1"></div>
+        <div class="spotlight s2"></div>
+        <svg class="stage-svg" viewBox="0 0 760 175" xmlns="http://www.w3.org/2000/svg" aria-label="KBC Studio Stage and Hot Seat">
+          <defs>
+            <radialGradient id="kbcLogoG" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fde047" />
+              <stop offset="65%" stop-color="#4338ca" />
+              <stop offset="100%" stop-color="#1e1b4b" />
+            </radialGradient>
+            <linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e3a8a" stop-opacity="0.55" />
+              <stop offset="100%" stop-color="#070e24" stop-opacity="0.95" />
+            </linearGradient>
+          </defs>
+          <!-- Glowing circular KBC studio backdrop & floor -->
+          <ellipse cx="380" cy="148" rx="330" ry="26" fill="url(#floorG)" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.45" />
+          <ellipse cx="380" cy="148" rx="215" ry="15" fill="none" stroke="#fde047" stroke-width="1.5" stroke-opacity="0.4" />
+          <!-- Iconic Center KBC Emblem -->
+          <circle cx="380" cy="64" r="46" fill="url(#kbcLogoG)" stroke="#fde047" stroke-width="3" />
+          <circle cx="380" cy="64" r="37" fill="none" stroke="#7dd3fc" stroke-width="1.5" stroke-dasharray="4 3" />
+          <text x="380" y="61" text-anchor="middle" fill="#fde047" font-size="16" font-weight="900" font-family="Silkscreen, monospace">KBC</text>
+          <text x="380" y="77" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="800" font-family="JetBrains Mono, monospace">₹7 CRORE</text>
+
+          <!-- LEFT: Iconic Host (Amitabh-inspired silver-bearded host in sharp blazer & glasses) -->
+          <g transform="translate(155, 18)">
+            <!-- Host Swivel Chair -->
+            <rect x="8" y="64" width="64" height="58" rx="14" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+            <rect x="35" y="122" width="10" height="16" fill="#64748b" />
+            <ellipse cx="40" cy="140" rx="24" ry="5" fill="#475569" />
+            <!-- Blazer & Signature Scarf -->
+            <path d="M16 112 C16 84 64 84 64 112 Z" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" />
+            <polygon points="33,88 47,88 44,112 36,112" fill="#fde047" />
+            <!-- Head, Silver Hair, Glasses & Signature French Beard -->
+            <circle cx="40" cy="64" r="20" fill="#e6b89c" />
+            <path d="M21 60 C21 40 59 40 59 60 C55 50 25 50 21 60 Z" fill="#e2e8f0" />
+            <rect x="26" y="59" width="11" height="7" rx="2" fill="none" stroke="#0f172a" stroke-width="2" />
+            <rect x="43" y="59" width="11" height="7" rx="2" fill="none" stroke="#0f172a" stroke-width="2" />
+            <line x1="37" y1="62" x2="43" y2="62" stroke="#0f172a" stroke-width="2" />
+            <circle cx="31.5" cy="62.5" r="1.6" fill="#0f172a" />
+            <circle cx="48.5" cy="62.5" r="1.6" fill="#0f172a" />
+            <!-- Signature White French Beard -->
+            <path d="M29 73 Q40 87 51 73 Q40 77 29 73 Z" fill="#f1f5f9" />
+            <path d="M33 73 Q40 76 47 73" fill="none" stroke="#94a3b8" stroke-width="1.2" />
+            <text x="40" y="156" text-anchor="middle" fill="#fde047" font-size="10.5" font-weight="800" font-family="JetBrains Mono, monospace">HOST · AMITABH</text>
+          </g>
+
+          <!-- Center Twin Glowing Computer Monitors -->
+          <g transform="translate(310, 108)">
+            <polygon points="0,34 18,14 50,14 58,34" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
+            <polygon points="82,34 90,14 122,14 140,34" fill="#0f172a" stroke="#f59e0b" stroke-width="2" />
+            <rect x="58" y="28" width="24" height="8" fill="#1e293b" />
+          </g>
+
+          <!-- RIGHT: THE HOT SEAT (You!) -->
+          <g transform="translate(525, 18)">
+            <!-- Glowing Golden Hot Seat Chair -->
+            <rect x="8" y="64" width="64" height="58" rx="14" fill="#1f172a" stroke="#fde047" stroke-width="2.5" />
+            <rect x="35" y="122" width="10" height="16" fill="#f59e0b" />
+            <ellipse cx="40" cy="140" rx="24" ry="5" fill="#b45309" />
+            <!-- Contestant Silhouette (YOU!) -->
+            <path d="M18 112 C18 85 62 85 62 112 Z" fill="#0ea5e9" stroke="#7dd3fc" stroke-width="1.5" />
+            <circle cx="40" cy="64" r="19" fill="#fed7aa" />
+            <path d="M22 59 C23 42 57 42 58 59 C52 51 28 51 22 59 Z" fill="#1e293b" />
+            <circle cx="33" cy="63" r="2" fill="#0f172a" />
+            <circle cx="47" cy="63" r="2" fill="#0f172a" />
+            <path d="M34 71 Q40 76 46 71" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" />
+            <text x="40" y="156" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="800" font-family="JetBrains Mono, monospace">🔥 HOT SEAT · YOU</text>
+          </g>
+        </svg>
+        <div id="host-speech" class="host-speech">🎙️ "Deviyon aur Sajjanon, swagat hai aapka Kaun Banega Crorepati mein! Let's begin!"</div>
+      </div>
+
       <div class="kbc-grid">
         <div>
           <div class="lifelines">
@@ -51,6 +172,7 @@
             <button class="ll-btn" id="ll-aud">📊 Audience Poll</button>
             <button class="ll-btn" id="ll-phone">📞 Phone-a-Friend</button>
             <button class="ll-btn" id="ll-dip">🎯 Double Dip</button>
+            <button class="voice-btn" id="btn-voice">🎙️ Host Voice: ON</button>
             <span class="stat-pill" id="unseen-pill" style="font-size:11px;color:#94a3b8;margin-left:auto">67-Question Bank</span>
           </div>
           <div class="timer-row">
@@ -86,9 +208,10 @@
       '₹6,40,000','₹12,50,000','₹25,00,000','₹50,00,000',
       '₹1 CRORE','₹3 CRORE','₹7 CRORE'
     ];
-    const SAFE_IDXS = new Set([4, 9, 14]); // ₹10,000 · ₹3,20,000 · ₹1 Crore
+    const SAFE_IDXS = new Set([4, 9, 14]);
 
-    // 67-Question KBC Bank (22 Easy for Q1-5, 22 Medium for Q6-10, 23 Hard/Jackpot for Q11-17)
+    // 67-Question KBC Bank with steep progressive difficulty!
+    // 20 Easy (Q1-5), 20 Medium (Q6-10), 17 Hard (Q11-14), 10 Ultra-Hard Jackpot (Q15-17: ₹1Cr-₹7Cr) = 67 unique questions!
     const EASY_BANK = [
       { q: 'Which city is known as the "Pink City" of India?', o: ['Udaipur','Jaipur','Jodhpur','Bikaner'], a: 1 },
       { q: 'Who wrote the Indian national anthem "Jana Gana Mana"?', o: ['Bankim Chandra Chatterjee','Rabindranath Tagore','Sarojini Naidu','Subhas Chandra Bose'], a: 1 },
@@ -98,7 +221,7 @@
       { q: 'Which animal is the national animal of India?', o: ['Asiatic Lion','Bengal Tiger','Indian Elephant','Peacock'], a: 1 },
       { q: 'What is the capital city of India?', o: ['Mumbai','Kolkata','New Delhi','Bengaluru'], a: 2 },
       { q: 'How many spokes are there in the Ashoka Chakra on the Indian national flag?', o: ['18','20','24','32'], a: 2 },
-      { q: 'Which sweet is traditionally shaped into bright orange spirals soaked in syrup?', o: ['Gulab Jamun','Jalebi','Rasgulla','Barfi'], a: 1 },
+      { q: 'Which sweet is shaped into bright orange spirals soaked in sugar syrup?', o: ['Gulab Jamun','Jalebi','Rasgulla','Barfi'], a: 1 },
       { q: 'Which fruit is known as the "King of Fruits" in India?', o: ['Banana','Apple','Mango','Pomegranate'], a: 2 },
       { q: 'In which city is the Gateway of India located?', o: ['Delhi','Mumbai','Chennai','Kochi'], a: 1 },
       { q: 'Who is popularly called the "Father of the Nation" in India?', o: ['Jawaharlal Nehru','Sardar Patel','Mahatma Gandhi','B. R. Ambedkar'], a: 2 },
@@ -107,10 +230,8 @@
       { q: 'What is the currency of India?', o: ['Taka','Rupee','Dinar','Yen'], a: 1 },
       { q: 'Which festival is famously known as the Festival of Colors?', o: ['Diwali','Eid','Holi','Onam'], a: 2 },
       { q: 'Which mountain range forms India’s northern border?', o: ['Andes','Alps','Himalayas','Rockies'], a: 2 },
-      { q: 'Which Bollywood actor has hosted most seasons of Kaun Banega Crorepati?', o: ['Shah Rukh Khan','Amitabh Bachchan','Salman Khan','Aamir Khan'], a: 1 },
+      { q: 'Which Indian state is famous for the folk dance Bhangra?', o: ['Gujarat','Punjab','Kerala','Assam'], a: 1 },
       { q: 'How many days are there in a leap year?', o: ['364','365','366','367'], a: 2 },
-      { q: 'Which organ pumps blood throughout the human body?', o: ['Lungs','Liver','Heart','Kidney'], a: 2 },
-      { q: 'Which Indian state is famous for the dance form Bhangra?', o: ['Gujarat','Punjab','Kerala','Assam'], a: 1 },
       { q: 'What is H2O commonly known as?', o: ['Oxygen','Salt','Water','Hydrogen'], a: 2 }
     ];
 
@@ -121,65 +242,131 @@
       { q: 'Who was the first Indian to win a Nobel Prize?', o: ['C. V. Raman','Rabindranath Tagore','Mother Teresa','Amartya Sen'], a: 1 },
       { q: 'Which river is the longest river flowing through India?', o: ['Yamuna','Godavari','Ganga','Narmada'], a: 2 },
       { q: 'Who was the chief architect of the Indian Constitution?', o: ['Rajendra Prasad','B. R. Ambedkar','Jawaharlal Nehru','Vallabhbhai Patel'], a: 1 },
-      { q: 'Which Indian city is known as the "Silicon Valley of India"?', o: ['Hyderabad','Pune','Bengaluru','Chennai'], a: 2 },
       { q: 'In which state is the famous Sun Temple of Konark located?', o: ['Odisha','Tamil Nadu','Rajasthan','Madhya Pradesh'], a: 0 },
       { q: 'Who won India’s first individual Olympic gold medal in 2008?', o: ['Neeraj Chopra','Abhinav Bindra','P. V. Sindhu','Sushil Kumar'], a: 1 },
       { q: 'Which gas makes up about 78% of Earth’s atmosphere?', o: ['Oxygen','Carbon Dioxide','Nitrogen','Argon'], a: 2 },
       { q: 'What is the largest desert in India?', o: ['Gobi','Thar','Kalahari','Sahara'], a: 1 },
       { q: 'Which classical dance form originated in Kerala?', o: ['Bharatanatyam','Kathakali','Kuchipudi','Odissi'], a: 1 },
-      { q: 'Who was the first Prime Minister of independent India?', o: ['Mahatma Gandhi','Lal Bahadur Shastri','Jawaharlal Nehru','Indira Gandhi'], a: 2 },
-      { q: 'Which planet has the most prominent ring system in our solar system?', o: ['Mars','Jupiter','Saturn','Neptune'], a: 2 },
       { q: 'Which Indian festival marks the harvest celebration in Tamil Nadu?', o: ['Pongal','Bihu','Lohri','Ugadi'], a: 0 },
-      { q: 'Who is known as the "Missile Man of India"?', o: ['Vikram Sarabhai','Homi Bhabha','A. P. J. Abdul Kalam','Satish Dhawan'], a: 2 },
-      { q: 'In which year did India gain independence from British rule?', o: ['1945','1947','1950','1952'], a: 1 },
-      { q: 'Which instrument does Zakir Hussain famously play?', o: ['Sitar','Flute','Tabla','Sarod'], a: 2 },
+      { q: 'Who is famously known as the "Missile Man of India"?', o: ['Vikram Sarabhai','Homi Bhabha','A. P. J. Abdul Kalam','Satish Dhawan'], a: 2 },
+      { q: 'Which instrument does Ustad Zakir Hussain famously play?', o: ['Sitar','Flute','Tabla','Sarod'], a: 2 },
       { q: 'What is the largest state in India by land area?', o: ['Maharashtra','Madhya Pradesh','Rajasthan','Uttar Pradesh'], a: 2 },
-      { q: 'Which Indian film song won the Academy Award for Best Original Song in 2023?', o: ['Jai Ho','Naatu Naatu','Kesariya','Chaiyya Chaiyya'], a: 1 },
-      { q: 'Which blood type is known as the universal donor for red blood cells?', o: ['AB+','A+','O-','B-'], a: 2 },
-      { q: 'Where is the headquarters of ISRO located?', o: ['Sriharikota','Bengaluru','Thiruvananthapuram','Ahmedabad'], a: 1 }
+      { q: 'Which Indian song won the Academy Award for Best Original Song in 2023?', o: ['Jai Ho','Naatu Naatu','Kesariya','Chaiyya Chaiyya'], a: 1 },
+      { q: 'Which blood type is known as the universal red-cell donor?', o: ['AB+','A+','O-','B-'], a: 2 },
+      { q: 'Where is the headquarters of ISRO located?', o: ['Sriharikota','Bengaluru','Thiruvananthapuram','Ahmedabad'], a: 1 },
+      { q: 'In which year did India win its first Cricket World Cup under Kapil Dev?', o: ['1979','1983','1987','1992'], a: 1 },
+      { q: 'Which Indian state has the longest coastline?', o: ['Maharashtra','Tamil Nadu','Gujarat','Andhra Pradesh'], a: 2 }
     ];
 
     const HARD_BANK = [
-      { q: 'In which year did India win its first Cricket World Cup under Kapil Dev?', o: ['1979','1983','1987','1992'], a: 1 },
       { q: 'Who composed the national song of India, "Vande Mataram"?', o: ['Rabindranath Tagore','Bankim Chandra Chatterjee','Muhammad Iqbal','Kavi Pradeep'], a: 1 },
-      { q: 'Which Indian state has the longest coastline?', o: ['Maharashtra','Tamil Nadu','Gujarat','Andhra Pradesh'], a: 2 },
       { q: 'What is the chemical symbol for Tungsten?', o: ['Tu','Tg','W','Tn'], a: 2 },
       { q: 'Who was the first woman Chief Justice of a High Court in India?', o: ['Fathima Beevi','Leila Seth','Indira Banerjee','Anna Chandy'], a: 1 },
       { q: 'Who was the first Indian citizen to travel into outer space?', o: ['Kalpana Chawla','Sunita Williams','Rakesh Sharma','Shubhanshu Shukla'], a: 2 },
-      { q: 'Which ancient Indian university in Bihar was a renowned center of Buddhist learning?', o: ['Takshashila','Nalanda','Vikramashila','Vallabhi'], a: 1 },
-      { q: 'Who discovered the "Raman Effect" and won the 1930 Nobel Prize in Physics?', o: ['Satyendra Nath Bose','C. V. Raman','Meghnad Saha','Subrahmanyan Chandrasekhar'], a: 1 },
-      { q: 'Which Constitutional Amendment lowered the voting age in India from 21 to 18?', o: ['42nd','44th','61st','73rd'], a: 2 },
-      { q: 'In which city was the first session of the Indian National Congress held in 1885?', o: ['Calcutta','Bombay','Madras','Allahabad'], a: 1 },
-      { q: 'Which Indian mathematician’s work on partition functions amazed G. H. Hardy at Cambridge?', o: ['Aryabhata','Srinivasa Ramanujan','Brahmagupta','Harish-Chandra'], a: 1 },
-      { q: 'What is the highest civilian award of the Republic of India?', o: ['Padma Vibhushan','Bharat Ratna','Param Vir Chakra','Padma Bhushan'], a: 1 },
+      { q: 'Which ancient university in Bihar was a renowned center of Buddhist learning?', o: ['Takshashila','Nalanda','Vikramashila','Vallabhi'], a: 1 },
+      { q: 'Which Constitutional Amendment lowered India’s voting age from 21 to 18?', o: ['42nd','44th','61st','73rd'], a: 2 },
+      { q: 'In which city was the very first session of the Indian National Congress held in 1885?', o: ['Calcutta','Bombay','Madras','Allahabad'], a: 1 },
       { q: 'Which strait separates India and Sri Lanka?', o: ['Malacca Strait','Palk Strait','Hormuz Strait','Bering Strait'], a: 1 },
-      { q: 'Who wrote the ancient Sanskrit treatise on statecraft called "Arthashastra"?', o: ['Kalidasa','Panini','Kautilya (Chanakya)','Patanjali'], a: 2 },
-      { q: 'Which Indian site was the very first to be inscribed on the UNESCO World Heritage List (1983)?', o: ['Qutub Minar','Ajanta Caves','Hampi','Sanchi Stupa'], a: 1 },
+      { q: 'Who authored the ancient Sanskrit treatise on statecraft called "Arthashastra"?', o: ['Kalidasa','Panini','Kautilya (Chanakya)','Patanjali'], a: 2 },
       { q: 'What is the name of India’s first indigenous aircraft carrier commissioned in 2022?', o: ['INS Vikramaditya','INS Vikrant','INS Viraat','INS Vishal'], a: 1 },
-      { q: 'Who was the first woman to win the Bharat Ratna?', o: ['Mother Teresa','Indira Gandhi','Lata Mangeshkar','M. S. Subbulakshmi'], a: 1 },
-      { q: 'Which battle in 1757 laid the foundation for British East India Company rule in Bengal?', o: ['Battle of Buxar','Battle of Panipat','Battle of Plassey','Battle of Haldighati'], a: 2 },
-      { q: 'Which Indian glacier is the source of the Bhagirathi River?', o: ['Siachen','Gangotri','Yamunotri','Pindari'], a: 1 },
+      { q: 'Which 1757 battle laid the foundation for British East India Company rule in Bengal?', o: ['Battle of Buxar','Battle of Panipat','Battle of Plassey','Battle of Haldighati'], a: 2 },
+      { q: 'Which Indian glacier is the primary source of the Bhagirathi River?', o: ['Siachen','Gangotri','Yamunotri','Pindari'], a: 1 },
       { q: 'Who became the first Indian woman to climb Mount Everest in 1984?', o: ['Santosh Yadav','Bachendri Pal','Arunima Sinha','Premlata Agarwal'], a: 1 },
-      { q: 'Which Viceroy of India passed the Vernacular Press Act of 1878?', o: ['Lord Curzon','Lord Lytton','Lord Ripon','Lord Dalhousie'], a: 1 },
       { q: 'Which Indian satellite launched in 1975 was India’s very first satellite?', o: ['Bhaskara-I','Rohini','Aryabhata','INSAT-1A'], a: 2 },
-      { q: 'In which year was the Reserve Bank of India (RBI) established?', o: ['1929','1935','1947','1950'], a: 1 }
+      { q: 'In which year was the Reserve Bank of India (RBI) established?', o: ['1929','1935','1947','1950'], a: 1 },
+      { q: 'Who was the first woman recipient of the Bharat Ratna?', o: ['Mother Teresa','Indira Gandhi','Lata Mangeshkar','M. S. Subbulakshmi'], a: 1 },
+      { q: 'Which Viceroy of India passed the Vernacular Press Act of 1878?', o: ['Lord Curzon','Lord Lytton','Lord Ripon','Lord Dalhousie'], a: 1 }
     ];
-    // Total = 22 + 22 + 23 = 67 unique KBC questions!
+
+    // ULTRA-HARD CROREPATI JACKPOT QUESTIONS (Q15: ₹1 Cr, Q16: ₹3 Cr, Q17: ₹7 Cr!)
+    const JACKPOT_BANK = [
+      { q: 'Which Indian physicist independently derived quantum statistics for photons before Einstein extended it to atoms?', o: ['Meghnad Saha','Satyendra Nath Bose','Homi J. Bhabha','Subrahmanyan Chandrasekhar'], a: 1 },
+      { q: 'Who was the only person to serve as both Governor-General of India and Chief Minister of Madras State?', o: ['C. Rajagopalachari','Lord Mountbatten','K. Kamaraj','V. V. Giri'], a: 0 },
+      { q: 'Which 14th-century Moroccan traveler served for nearly eight years as a Qazi (judge) in the court of Muhammad bin Tughluq in Delhi?', o: ['Al-Biruni','Ibn Battuta','Marco Polo','Abdur Razzaq'], a: 1 },
+      { q: 'Under which Article of the Indian Constitution can the President of India seek an advisory opinion from the Supreme Court?', o: ['Article 124','Article 136','Article 143','Article 148'], a: 2 },
+      { q: 'Which ancient Tamil sangam epic by Ilango Adigal tells the story of Kannagi and Kovalan?', o: ['Manimekalai','Silappatikaram','Tirukkural','Kundalakesi'], a: 1 },
+      { q: 'In 1911, which Indian mathematician’s very first published paper in the Journal of the Indian Mathematical Society was on Bernoulli numbers?', o: ['Harish-Chandra','Srinivasa Ramanujan','P. C. Mahalanobis','C. R. Rao'], a: 1 },
+      { q: 'Which treaty signed in 1782 ended the First Anglo-Maratha War between the British East India Company and the Maratha Empire?', o: ['Treaty of Bassein','Treaty of Salbai','Treaty of Purandar','Treaty of Seringapatam'], a: 1 },
+      { q: 'Which peak in Sikkim, at 8,586 meters, is the highest mountain entirely or partially within India’s administered territory?', o: ['Nanda Devi','Kangchenjunga','Kamet','Saltoro Kangri'], a: 1 },
+      { q: 'Who was the first Indian woman to be elected President of the United Nations General Assembly in 1953?', o: ['Sarojini Naidu','Vijaya Lakshmi Pandit','Sucheta Kripalani','Rajkumari Amrit Kaur'], a: 1 },
+      { q: 'Which Mughal-era astronomer-king built the five monumental Jantar Mantar observatories across northern India in the 1720s–1730s?', o: ['Raja Man Singh','Maharaja Sawai Jai Singh II','Maharana Pratap','Raja Todar Mal'], a: 1 }
+    ];
+    // Total = 20 + 20 + 17 + 10 = 67 unique progressively harder KBC questions!
 
     let gameQs = [], idx = 0, locked = false, doubleDipActive = false, used = {};
     let timerId = null, timeLeft = 0, maxTime = 30, timerPaused = false, audInterval = null;
-    const SEEN_KEY = 'kbc_seen_v1';
+    let voiceOn = localStorage.getItem('kbc_voice') !== '0';
+    const SEEN_KEY = 'kbc_seen_v2';
+
+    // Studio Sound Effects
+    function sfxSuspense() {
+      Arcade.beep(110, 0.28, 'sine', 0.14);
+      setTimeout(() => Arcade.beep(146, 0.25, 'triangle', 0.1), 160);
+    }
+    function sfxLock() {
+      Arcade.beep(220, 0.16, 'triangle', 0.13);
+      setTimeout(() => Arcade.beep(277, 0.18, 'triangle', 0.13), 180);
+      setTimeout(() => Arcade.beep(330, 0.26, 'sine', 0.15), 360);
+    }
+    function sfxCroreFanfare() {
+      [262, 330, 392, 523, 659, 784].forEach((f, i) => setTimeout(() => Arcade.beep(f, 0.22, 'triangle', 0.14), i * 95));
+    }
+
+    // Host Voice (Web Speech API — deep authoritative Amitabh-style cadence)
+    function speakHost(text) {
+      document.getElementById('host-speech').textContent = `🎙️ "${text}"`;
+      if (!voiceOn || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const voices = window.speechSynthesis.getVoices();
+        const pref = voices.find(v => /en-IN/i.test(v.lang) && /male|ravi|prabhat|google/i.test(v.name))
+          || voices.find(v => /en-IN/i.test(v.lang))
+          || voices.find(v => /en-GB/i.test(v.lang))
+          || voices[0];
+        if (pref) u.voice = pref;
+        u.pitch = 0.72;
+        u.rate = 0.94;
+        u.volume = 0.95;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+
+    function setStudioMood(mood) {
+      const stage = document.getElementById('studio-stage');
+      stage.classList.remove('flash-win', 'flash-wrong', 'flash-lock');
+      document.body.className = idx >= 14 ? 'light-crore' : 'light-normal';
+      if (mood === 'win') { stage.classList.add('flash-win'); document.body.className = 'light-win'; }
+      else if (mood === 'wrong') { stage.classList.add('flash-wrong'); document.body.className = 'light-wrong'; }
+      else if (mood === 'lock') { stage.classList.add('flash-lock'); }
+    }
+
+    // Shuffle the 4 options (A, B, C, D) on EVERY question so the correct answer fluctuates evenly across A, B, C, and D!
+    function shuffleOptions(item) {
+      const tagged = item.o.map((text, i) => ({ text, isCorrect: i === item.a }));
+      for (let i = tagged.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
+      }
+      return {
+        q: item.q,
+        o: tagged.map(x => x.text),
+        a: tagged.findIndex(x => x.isCorrect)
+      };
+    }
 
     function loadSeen() {
       try {
         const d = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}');
-        return { e: Array.isArray(d.e) ? d.e : [], m: Array.isArray(d.m) ? d.m : [], h: Array.isArray(d.h) ? d.h : [] };
-      } catch (_) { return { e: [], m: [], h: [] }; }
+        return {
+          e: Array.isArray(d.e) ? d.e : [],
+          m: Array.isArray(d.m) ? d.m : [],
+          h: Array.isArray(d.h) ? d.h : [],
+          j: Array.isArray(d.j) ? d.j : []
+        };
+      } catch (_) { return { e: [], m: [], h: [], j: [] }; }
     }
-
-    function saveSeen(seen) {
-      try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (_) {}
-    }
+    function saveSeen(seen) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (_) {} }
 
     function drawNoRepeat(bank, seenList, count) {
       let pool = bank.map((_, i) => i).filter(i => !seenList.includes(i));
@@ -187,38 +374,36 @@
       const shuffle = (arr) => arr.sort(() => Math.random() - 0.5);
       shuffle(pool);
       while (chosen.length < count && pool.length > 0) {
-        const i = pool.pop();
-        chosen.push(i);
-        seenList.push(i);
+        const i = pool.pop(); chosen.push(i); seenList.push(i);
       }
-      // Only recycle once every single question in this tier has been played!
       if (chosen.length < count) {
         seenList.length = 0;
         let fresh = bank.map((_, i) => i).filter(i => !chosen.includes(i));
         shuffle(fresh);
         while (chosen.length < count && fresh.length > 0) {
-          const i = fresh.pop();
-          chosen.push(i);
-          seenList.push(i);
+          const i = fresh.pop(); chosen.push(i); seenList.push(i);
         }
       }
-      return chosen.map(i => bank[i]);
+      return chosen.map(i => shuffleOptions(bank[i]));
     }
 
     function updateUnseenPill() {
       const seen = loadSeen();
-      const totalSeen = new Set([...seen.e.map(x=>'e'+x), ...seen.m.map(x=>'m'+x), ...seen.h.map(x=>'h'+x)]).size;
-      const rem = Math.max(0, 67 - totalSeen);
+      const totalSeen = new Set([
+        ...seen.e.map(x=>'e'+x), ...seen.m.map(x=>'m'+x),
+        ...seen.h.map(x=>'h'+x), ...seen.j.map(x=>'j'+x)
+      ]).size;
       const el = document.getElementById('unseen-pill');
-      if (el) el.textContent = `Fresh Qs Left: ${rem}/67`;
+      if (el) el.textContent = `Fresh Qs Left: ${Math.max(0, 67 - totalSeen)}/67`;
     }
 
     function pickSession() {
       const seen = loadSeen();
       const qs = [
-        ...drawNoRepeat(EASY_BANK, seen.e, 5),
-        ...drawNoRepeat(MED_BANK, seen.m, 5),
-        ...drawNoRepeat(HARD_BANK, seen.h, 7)
+        ...drawNoRepeat(EASY_BANK, seen.e, 5),     // Q1-Q5: Easy
+        ...drawNoRepeat(MED_BANK, seen.m, 5),      // Q6-Q10: Medium
+        ...drawNoRepeat(HARD_BANK, seen.h, 4),     // Q11-Q14: Hard (₹6.4L - ₹50L)
+        ...drawNoRepeat(JACKPOT_BANK, seen.j, 3)   // Q15-Q17: Ultra-Hard Jackpot (₹1Cr - ₹7Cr!)
       ];
       saveSeen(seen);
       updateUnseenPill();
@@ -237,7 +422,6 @@
       const badge = document.getElementById('timer-badge');
       fill.classList.remove('warn'); badge.classList.remove('warn');
 
-      // Authentic KBC timer rules: Q1-5 = 30s, Q6-10 = 60s, Q11-17 = No Timer!
       if (idx >= 10) {
         fill.style.width = '100%';
         badge.textContent = '∞ NO TIMER';
@@ -256,14 +440,15 @@
         badge.textContent = `⏱️ ${timeLeft}s`;
         if (timeLeft <= 10 && timeLeft > 0) {
           fill.classList.add('warn'); badge.classList.add('warn');
-          Arcade.beep(460, 0.04);
+          Arcade.beep(95, 0.08, 'sine', 0.16); // heartbeat thump
         }
         if (timeLeft <= 0) {
-          stopTimer();
-          locked = true;
+          stopTimer(); locked = true;
           const item = gameQs[idx];
           document.querySelector(`.opt-btn[data-i="${item.a}"]`)?.classList.add('correct');
+          setStudioMood('wrong');
           Arcade.sfxLose();
+          speakHost(`Samay samapt! Time is up. The correct answer was ${item.o[item.a]}.`);
           endGame(`⏱️ TIME'S UP! The correct answer was ${item.o[item.a]}. You walk home with Safe Haven: ${safePrize()}.`);
         }
       }, 1000);
@@ -285,49 +470,71 @@
 
     function loadQ() {
       locked = false; doubleDipActive = false;
+      setStudioMood('normal');
+      sfxSuspense();
       const item = gameQs[idx];
-      document.getElementById('q-num').textContent = `QUESTION ${idx + 1} OF 17 · FOR ${PRIZES[idx]}`;
+      const tierLabel = idx < 5 ? 'EASY' : (idx < 10 ? 'MEDIUM' : (idx < 14 ? 'HARD' : '🔥 CROREPATI JACKPOT'));
+      document.getElementById('q-num').textContent = `QUESTION ${idx + 1} OF 17 · ${PRIZES[idx]} · ${tierLabel}`;
       document.getElementById('q-text').textContent = item.q;
       document.getElementById('safe-pill').textContent = `🛡️ Safe Haven: ${safePrize()}`;
-      const ban = document.getElementById('ll-banner');
-      ban.style.display = 'none'; ban.textContent = '';
+      document.getElementById('ll-banner').style.display = 'none';
       const aud = document.getElementById('aud-box');
-      if (aud) { aud.style.display = 'none'; aud.innerHTML = ''; }
+      aud.style.display = 'none'; aud.innerHTML = '';
       const opts = document.getElementById('opts');
       const lets = ['A','B','C','D'];
       opts.innerHTML = item.o.map((t, i) => `<button class="opt-btn" data-i="${i}"><span style="color:#fde047">${lets[i]}:</span> ${t}</button>`).join('');
       opts.querySelectorAll('.opt-btn').forEach(b => b.addEventListener('click', () => pick(Number(b.dataset.i), b)));
       renderLadder();
       startQuestionTimer();
+      speakHost(`Question ${idx + 1} for ${PRIZES[idx]}. ${item.q}`);
     }
 
     function pick(i, btn) {
       if (locked) return;
       const item = gameQs[idx];
-      if (i === item.a) {
-        locked = true; stopTimer();
-        btn.classList.add('correct');
-        Arcade.sfxWin();
-        Arcade.saveBest('kbc', idx + 1, PRIZES[idx]);
-        if (idx === 16) {
-          endGame(`🎉 MAHA-CROREPATI!! You conquered all 17 questions and won ${PRIZES[16]}!!`);
+      const L = ['A','B','C','D'];
+      locked = true;
+      timerPaused = true;
+      btn.classList.add('locked');
+      setStudioMood('lock');
+      sfxLock();
+      document.getElementById('host-speech').textContent = `🎙️ "Computer ji, Option ${L[i]} ko lock kiya jaaye..."`;
+
+      setTimeout(() => {
+        btn.classList.remove('locked');
+        if (i === item.a) {
+          stopTimer();
+          btn.classList.add('correct');
+          setStudioMood('win');
+          if (idx >= 14 || SAFE_IDXS.has(idx)) sfxCroreFanfare(); else Arcade.sfxWin();
+          Arcade.saveBest('kbc', idx + 1, PRIZES[idx]);
+          if (idx === 16) {
+            speakHost('Adbhut! Saat Crore! You have won Seven Crore Rupees on Kaun Banega Crorepati!');
+            endGame(`🎉 MAHA-CROREPATI!! You conquered all 17 questions and won ${PRIZES[16]}!!`);
+          } else {
+            const praise = idx >= 14 ? `Adbhut! Ek Crore paar! You win ${PRIZES[idx]}!` : `Sahi jawab! You win ${PRIZES[idx]}!`;
+            speakHost(praise);
+            setTimeout(() => { idx++; loadQ(); }, 1500);
+          }
         } else {
-          setTimeout(() => { idx++; loadQ(); }, 1050);
+          if (doubleDipActive) {
+            doubleDipActive = false; locked = false; timerPaused = false;
+            btn.classList.add('wrong'); btn.disabled = true;
+            setStudioMood('normal');
+            Arcade.beep(240, 0.14, 'sawtooth');
+            speakHost('Oh! Not that one — but Double Dip gives you one more chance!');
+            showBanner('🎯 Double Dip saved you! You have 1 more guess on this question.');
+            return;
+          }
+          stopTimer();
+          btn.classList.add('wrong');
+          document.querySelector(`.opt-btn[data-i="${item.a}"]`)?.classList.add('correct');
+          setStudioMood('wrong');
+          Arcade.sfxLose();
+          speakHost(`Afsos, galat jawab! The correct answer was Option ${L[item.a]}, ${item.o[item.a]}.`);
+          endGame(`Wrong answer! The correct answer was ${L[item.a]}: ${item.o[item.a]}. You walk home with Safe Haven: ${safePrize()}.`);
         }
-      } else {
-        if (doubleDipActive) {
-          doubleDipActive = false;
-          btn.classList.add('wrong'); btn.disabled = true;
-          Arcade.beep(280, 0.12, 'sawtooth');
-          showBanner('🎯 Double Dip saved you! You have 1 more guess on this question.');
-          return;
-        }
-        locked = true; stopTimer();
-        btn.classList.add('wrong');
-        document.querySelector(`.opt-btn[data-i="${item.a}"]`)?.classList.add('correct');
-        Arcade.sfxLose();
-        endGame(`Wrong answer! The correct answer was ${item.o[item.a]}. You walk home with Safe Haven: ${safePrize()}.`);
-      }
+      }, 650);
     }
 
     function showBanner(msg) {
@@ -349,6 +556,7 @@
       [0,1,2,3].filter(x => x !== item.a).sort(() => Math.random() - 0.5).slice(0, 2)
         .forEach(w => document.querySelector(`.opt-btn[data-i="${w}"]`)?.classList.add('eliminated'));
       Arcade.sfxHit();
+      speakHost('Computer ji, do galat jawab hata dijiye! Fifty-fifty applied.');
     });
 
     function renderAudienceBarChartSvg(pcts, visible) {
@@ -403,13 +611,13 @@
       const L = ['A','B','C','D'];
       timerPaused = true;
       audBox.style.display = 'block';
-      const voteMs = 6000 + Math.floor(Math.random() * 2500); // 6.0s - 8.5s live voting!
+      speakHost('Audience, please cast your votes now!');
+      const voteMs = 6000 + Math.floor(Math.random() * 2500);
       const startT = performance.now();
 
       const updateLive = () => {
         const elapsed = performance.now() - startT;
         const secsLeft = Math.max(1, Math.ceil((voteMs - elapsed) / 1000));
-        // Fluctuating random percentages summing to 100% across visible options
         const live = [0,0,0,0];
         let left = 100;
         visible.forEach((k, i) => {
@@ -431,9 +639,10 @@
             <img class="aud-chart-img" src="${imgSrc}" alt="Audience Poll Bar Chart" />
           `;
           Arcade.sfxWin();
+          const topIdx = finalPcts.indexOf(Math.max(...finalPcts));
+          speakHost(`The audience has voted! Option ${L[topIdx]} leads with ${finalPcts[topIdx]} percent.`);
         }
       };
-
       updateLive();
       audInterval = setInterval(updateLive, 180);
     });
@@ -444,7 +653,6 @@
       const item = gameQs[idx];
       const L = ['A','B','C','D'];
       const visible = [0,1,2,3].filter(i => !document.querySelector(`.opt-btn[data-i="${i}"]`)?.classList.contains('eliminated'));
-      // Accuracy & confidence realistically scale with KBC difficulty (right most of the time, not always!)
       let accChance, minConf, maxConf;
       if (idx < 5)       { accChance = 0.94; minConf = 86; maxConf = 98; }
       else if (idx < 10) { accChance = 0.82; minConf = 68; maxConf = 88; }
@@ -462,6 +670,7 @@
           : `Ooh, tough Crorepati question! My gut says ${L[chosen]} (${item.o[chosen]}), maybe ${conf}% sure — don't risk it unless you agree!`);
       showBanner(`📞 Friend says: "${tone}"`);
       Arcade.sfxHit();
+      speakHost(`Your friend suggests Option ${L[chosen]} with ${conf} percent confidence.`);
     });
 
     document.getElementById('ll-dip').addEventListener('click', function() {
@@ -469,11 +678,22 @@
       used.dip = true; this.disabled = true; doubleDipActive = true;
       showBanner('🎯 Double Dip active! You get TWO guesses on this question.');
       Arcade.sfxHit();
+      speakHost('Double Dip activated! You have two guesses.');
+    });
+
+    const voiceBtn = document.getElementById('btn-voice');
+    voiceBtn.textContent = `🎙️ Host Voice: ${voiceOn ? 'ON' : 'OFF'}`;
+    voiceBtn.addEventListener('click', () => {
+      voiceOn = !voiceOn;
+      localStorage.setItem('kbc_voice', voiceOn ? '1' : '0');
+      voiceBtn.textContent = `🎙️ Host Voice: ${voiceOn ? 'ON' : 'OFF'}`;
+      if (!voiceOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
     });
 
     document.getElementById('btn-quit').addEventListener('click', () => {
       const won = idx > 0 ? PRIZES[idx - 1] : '₹0';
       if (idx > 0) Arcade.saveBest('kbc', idx, won);
+      speakHost(`Wise decision! You walk away with ${won}.`);
       endGame(`🚪 You walked away safely with ${won}!`);
     });
 
