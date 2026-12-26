@@ -75,8 +75,9 @@
       if (food) { ctx.fillStyle = '#f45b84'; ctx.beginPath(); ctx.arc(food.x*S+10, food.y*S+10, 7, 0, Math.PI*2); ctx.fill(); }
       if (gold) { ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(gold.x*S+10, gold.y*S+10, 8, 0, Math.PI*2); ctx.fill(); }
       if (snake) {
+        const sSt = Arcade.getSettings();
         snake.forEach((p, idx) => {
-          ctx.fillStyle = idx === 0 ? '#4ade80' : '#22c55e';
+          ctx.fillStyle = idx === 0 ? (sSt.playerColor || '#4ade80') : (sSt.accentColor || '#22c55e');
           ctx.fillRect(p.x*S+2, p.y*S+2, S-4, S-4);
         });
       }

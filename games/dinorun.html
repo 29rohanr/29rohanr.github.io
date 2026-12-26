@@ -78,8 +78,9 @@
           if (o.x < -50) obs.splice(i, 1);
         }
 
-        // Draw Dino
-        ctx.fillStyle = '#4ade80';
+        // Draw Dino (Customizable Hero Color from ⚙️ Settings!)
+        const dnSt = Arcade.getSettings();
+        ctx.fillStyle = dnSt.playerColor || '#4ade80';
         ctx.fillRect(72, dy, 28, dh);
         ctx.fillStyle = '#050a14'; ctx.fillRect(92, dy + 6, 4, 4);
         document.getElementById('s-score').textContent = 'SCORE: ' + String(Math.floor(score)).padStart(5, '0');

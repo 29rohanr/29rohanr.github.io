@@ -109,7 +109,9 @@
           if (e.y > cv.height + 60) cars.splice(i, 1);
         }
 
-        drawCar(px, 480, 44, 78, nitro > 0 ? '#fde047' : '#f45b84', nitro > 0 ? '#fde047' : '#f45b84');
+        const dSt = Arcade.getSettings();
+        const myCarCol = nitro > 0 ? '#fde047' : (dSt.playerColor || '#f45b84');
+        drawCar(px, 480, 44, 78, myCarCol, myCarCol);
         document.getElementById('s-score').textContent = 'SCORE: ' + score;
         document.getElementById('s-speed').textContent = Math.round(curSpeed * 22) + ' MPH';
       } else {

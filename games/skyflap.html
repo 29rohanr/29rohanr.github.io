@@ -45,7 +45,8 @@
         }
         for (let i = pipes.length - 1; i >= 0; i--) {
           const p = pipes[i]; p.x -= 2.7;
-          ctx.fillStyle = '#38bdf8';
+          const st = Arcade.getSettings();
+          ctx.fillStyle = st.accentColor || '#38bdf8';
           ctx.fillRect(p.x, 0, 54, p.gapY);
           ctx.fillRect(p.x, p.gapY + p.gap, 54, cv.height - p.gapY - p.gap);
           ctx.fillStyle = '#fde047';
@@ -70,8 +71,9 @@
         }
       }
 
-      // Bird
-      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(110, by, 14, 0, Math.PI*2); ctx.fill();
+      // Bird (Customizable Hero Color from ⚙️ Settings!)
+      const bSt = Arcade.getSettings();
+      ctx.fillStyle = bSt.playerColor || '#fde047'; ctx.beginPath(); ctx.arc(110, by, 14, 0, Math.PI*2); ctx.fill();
       ctx.fillStyle = '#f45b84'; ctx.fillRect(120, by-3, 9, 6);
       ctx.fillStyle = '#0f172a'; ctx.fillRect(114, by-7, 4, 4);
 

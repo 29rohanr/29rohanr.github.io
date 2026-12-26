@@ -186,10 +186,11 @@
     ];
 
     function playChipNote(freq, type, dur, vol) {
-      if (!freq || !bgmCtx) return;
+      const scale = Arcade.getVolumeScale();
+      if (!freq || !bgmCtx || scale <= 0) return;
       const o = bgmCtx.createOscillator(), g = bgmCtx.createGain();
       o.type = type; o.frequency.value = freq;
-      g.gain.setValueAtTime(vol, bgmCtx.currentTime);
+      g.gain.setValueAtTime(Math.max(0.002, vol * scale), bgmCtx.currentTime);
       g.gain.exponentialRampToValueAtTime(0.001, bgmCtx.currentTime + dur);
       o.connect(g); g.connect(bgmCtx.destination);
       o.start(); o.stop(bgmCtx.currentTime + dur);
@@ -449,11 +450,12 @@
         ctx.fillStyle = '#000'; ctx.fillRect(e.x+9, e.y+12, 2, 3); ctx.fillRect(e.x+17, e.y+12, 2, 3);
       }
 
-      // Player (Red Cap Plumber!)
+      // Player (Customizable Cap & Overalls Color from ⚙️ Settings!)
       if (invuln % 6 < 4) {
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(p.x, p.y, p.w, 10); // red cap
+        const st = Arcade.getSettings();
+        ctx.fillStyle = st.playerColor || '#ef4444'; ctx.fillRect(p.x, p.y, p.w, 10); // custom cap
         ctx.fillStyle = '#fed7aa'; ctx.fillRect(p.x+3, p.y+9, p.w-6, 10); // face
-        ctx.fillStyle = '#2563eb'; ctx.fillRect(p.x+2, p.y+18, p.w-4, p.h-18); // blue overalls
+        ctx.fillStyle = st.accentColor || '#2563eb'; ctx.fillRect(p.x+2, p.y+18, p.w-4, p.h-18); // custom overalls
         ctx.fillStyle = '#fde047'; ctx.fillRect(p.x+7, p.y+21, 3, 3); ctx.fillRect(p.x+16, p.y+21, 3, 3);
       }
 
