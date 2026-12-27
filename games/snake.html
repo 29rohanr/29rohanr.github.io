@@ -23,7 +23,7 @@
   <script>
     Arcade.mountBar('🐍 NEON SNAKE');
     const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-    const N = 21, S = 20, STEP_MS = 120;
+    const N = 21, S = 20, STEP_MS = 92;
     let snake, prevSnake, dir, nextDir, food, gold, score = 0, alive = false, wrap = false, lastStepT = 0;
     document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('snake', '0');
 

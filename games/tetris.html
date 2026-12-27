@@ -93,9 +93,9 @@
       const dt = Math.min(50, ts - lastT || 16); lastT = ts;
       if (alive && cur) {
         if (hardDropping) {
-          // Smooth animated glide down on Spacebar hard-drop (~1.3x snappier)
-          cur.vx += (cur.x - cur.vx) * 0.44;
-          cur.vy += (cur.y - cur.vy) * 0.31;
+          // Smooth animated glide down on Spacebar hard-drop (1.3x snappier)
+          cur.vx += (cur.x - cur.vx) * 0.52;
+          cur.vy += (cur.y - cur.vy) * 0.40;
           if (Math.abs(cur.y - cur.vy) < 0.08) {
             cur.vy = cur.y;
             hardDropping = false;
@@ -103,10 +103,10 @@
           }
         } else {
           // Smoothly ease visual piece position on arrow key moves & gravity steps
-          cur.vx += (cur.x - cur.vx) * 0.29;
-          cur.vy += (cur.y - cur.vy) * 0.24;
+          cur.vx += (cur.x - cur.vx) * 0.38;
+          cur.vy += (cur.y - cur.vy) * 0.31;
           dropT += dt;
-          const speed = Math.max(120, 480 - lines * 12);
+          const speed = Math.max(95, 370 - lines * 10);
           if (dropT > speed) {
             dropT = 0;
             if (!collides(cur.m, cur.x, cur.y + 1)) cur.y++;

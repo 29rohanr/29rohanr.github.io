@@ -76,15 +76,16 @@
         dx: 0, dy: 0,
         ndx: 0, ndy: 0,
         curSpeed: 0,
-        maxSpeed: 1.46,
+        maxSpeed: 1.90,
         face: 0,
-        targetFace: 0
+        targetFace: 0,
+        turnKey: ''
       };
       ghosts = [
-        { x: 9 * S,  y: 7 * S, dx: 1,  dy: 0, c: '#ef4444', speed: 1.25 },
-        { x: 7 * S,  y: 7 * S, dx: -1, dy: 0, c: '#f472b6', speed: 1.20 },
-        { x: 11 * S, y: 7 * S, dx: 1,  dy: 0, c: '#38bdf8', speed: 1.20 },
-        { x: 9 * S,  y: 9 * S, dx: 0,  dy: -1, c: '#fb923c', speed: 1.14 }
+        { x: 9 * S,  y: 7 * S, dx: 1,  dy: 0, c: '#ef4444', speed: 1.88, decidedKey: '' },
+        { x: 7 * S,  y: 7 * S, dx: -1, dy: 0, c: '#f472b6', speed: 1.80, decidedKey: '' },
+        { x: 11 * S, y: 7 * S, dx: 1,  dy: 0, c: '#38bdf8', speed: 1.80, decidedKey: '' },
+        { x: 9 * S,  y: 9 * S, dx: 0,  dy: -1, c: '#fb923c', speed: 1.71, decidedKey: '' }
       ];
       power = 0;
       readyTimer = 45;
@@ -104,19 +105,19 @@
         pac.curSpeed = Math.min(pac.curSpeed, 0.22);
       }
 
-      // Check if aligned to tile center (within speed tolerance)
+      // Check if aligned to tile center (strict half-step tolerance so Pac-Man never re-snaps)
       const cx = Math.round(pac.x / S) * S;
       const cy = Math.round(pac.y / S) * S;
       const gx = ((Math.round(pac.x / S) % N) + N) % N;
       const gy = Math.round(pac.y / S);
-      const snapTol = Math.max(0.55, pac.curSpeed + 0.12);
+      const snapTol = Math.max(0.6, pac.curSpeed * 0.65);
 
       if (Math.abs(pac.x - cx) <= snapTol && Math.abs(pac.y - cy) <= snapTol) {
         // Snap cleanly to tile grid when turning or starting from rest
         if ((pac.ndx !== 0 || pac.ndy !== 0) && (pac.ndx !== pac.dx || pac.ndy !== pac.dy) && !isWall(gx + pac.ndx, gy + pac.ndy)) {
           pac.x = cx; pac.y = cy;
           pac.dx = pac.ndx; pac.dy = pac.ndy;
-          pac.curSpeed = Math.min(pac.curSpeed * 0.4, 0.25); // gently ease into the new direction
+          pac.curSpeed = Math.min(pac.curSpeed * 0.45, 0.35);
         }
         if ((pac.dx !== 0 || pac.dy !== 0) && isWall(gx + pac.dx, gy + pac.dy)) {
           pac.x = cx; pac.y = cy;
@@ -125,10 +126,10 @@
         }
       }
 
-      // Smoothly ramp speed up (~1.3x snappier) instead of snapping to full speed immediately
+      // Smoothly ramp speed up (1.3x snappier) instead of snapping to full speed immediately
       if (pac.dx !== 0 || pac.dy !== 0) {
-        pac.curSpeed += (pac.maxSpeed - pac.curSpeed) * 0.072;
-        if (pac.curSpeed < 0.22) pac.curSpeed = 0.22;
+        pac.curSpeed += (pac.maxSpeed - pac.curSpeed) * 0.094;
+        if (pac.curSpeed < 0.3) pac.curSpeed = 0.3;
         pac.targetFace = Math.atan2(pac.dy, pac.dx);
       } else {
         pac.curSpeed *= 0.8;
@@ -138,7 +139,7 @@
       let diff = pac.targetFace - pac.face;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      pac.face += diff * 0.28;
+      pac.face += diff * 0.36;
 
       pac.x = wrapX(pac.x + pac.dx * pac.curSpeed);
       pac.y += pac.dy * pac.curSpeed;
@@ -163,14 +164,17 @@
     }
 
     function stepGhost(g) {
-      const spd = power > 0 ? 0.85 : g.speed;
+      const spd = power > 0 ? 1.28 : g.speed;
       const cx = Math.round(g.x / S) * S;
       const cy = Math.round(g.y / S) * S;
       const gx = ((Math.round(g.x / S) % N) + N) % N;
       const gy = Math.round(g.y / S);
+      const tileKey = `${gx},${gy}`;
 
-      if (Math.abs(g.x - cx) <= spd && Math.abs(g.y - cy) <= spd) {
+      // Only snap & choose direction once per tile center so ghosts never freeze on exact-binary speeds
+      if (g.decidedKey !== tileKey && Math.abs(g.x - cx) <= spd * 0.65 && Math.abs(g.y - cy) <= spd * 0.65) {
         g.x = cx; g.y = cy;
+        g.decidedKey = tileKey;
         const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
         const valid = dirs.filter(([dx,dy]) => !isWall(gx + dx, gy + dy) && !(dx === -g.dx && dy === -g.dy));
         const choices = valid.length ? valid : dirs.filter(([dx,dy]) => !isWall(gx + dx, gy + dy));
@@ -181,7 +185,7 @@
             const db = Math.hypot((gx + b[0]) - px, (gy + b[1]) - py);
             return power > 0 ? db - da : da - db;
           });
-          const pick = Math.random() < 0.7 ? choices[0] : choices[Math.floor(Math.random() * choices.length)];
+          const pick = Math.random() < 0.72 ? choices[0] : choices[Math.floor(Math.random() * choices.length)];
           g.dx = pick[0]; g.dy = pick[1];
         }
       }
@@ -202,7 +206,7 @@
       for (const g of ghosts) {
         if (Math.hypot(pac.x - g.x, pac.y - g.y) < 15) {
           if (power > 0) {
-            score += 200; g.x = 9 * S; g.y = 7 * S; g.dx = 1; g.dy = 0;
+            score += 200; g.x = 9 * S; g.y = 7 * S; g.dx = 1; g.dy = 0; g.decidedKey = '';
             Arcade.beep(880, 0.09);
           } else {
             lives--; Arcade.sfxLose();

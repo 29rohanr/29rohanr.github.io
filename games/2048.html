@@ -50,7 +50,7 @@
       font-weight: 800;
       color: #fff;
       box-shadow: 0 4px 12px rgba(0,0,0,0.35);
-      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
       will-change: transform;
     }
     .tile-inner {
@@ -62,10 +62,10 @@
       justify-content: center;
     }
     .tile-new .tile-inner {
-      animation: tilePopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: tilePopIn 0.17s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .tile-merged .tile-inner {
-      animation: tileMergePop 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: tileMergePop 0.17s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     @keyframes tilePopIn {
       0% { transform: scale(0.2); opacity: 0; }
@@ -125,7 +125,7 @@
           </div>
         </div>
       </div>
-      <div class="controls-hint">Arrow Keys / WASD or Swipe on mobile · Smooth 0.34s tile glide!</div>
+      <div class="controls-hint">Arrow Keys / WASD or Swipe on mobile · Smooth 0.26s tile glide!</div>
     </div>
   </div>
   <script src="shared.js"></script>
@@ -135,7 +135,7 @@
       0:'#13223d', 2:'#1e3a5f', 4:'#2563eb', 8:'#0ea5e9', 16:'#06b6d4', 32:'#10b981',
       64:'#84cc16', 128:'#eab308', 256:'#f97316', 512:'#f43f5e', 1024:'#a855f7', 2048:'#fde047'
     };
-    const SLIDE_MS = 340;
+    const SLIDE_MS = 260;
     const tileLayer = document.getElementById('tile-layer');
     const goOverlay = document.getElementById('go-overlay');
     const goScoreEl = document.getElementById('go-score');
