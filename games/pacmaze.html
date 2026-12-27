@@ -71,12 +71,20 @@
     }
 
     function resetPositions() {
-      pac = { x: 9 * S, y: 15 * S, dx: 0, dy: 0, ndx: 1, ndy: 0, speed: 1.5, face: 0 };
+      pac = {
+        x: 9 * S, y: 15 * S,
+        dx: 0, dy: 0,
+        ndx: 0, ndy: 0,
+        curSpeed: 0,
+        maxSpeed: 1.12,
+        face: 0,
+        targetFace: 0
+      };
       ghosts = [
-        { x: 9 * S,  y: 7 * S, dx: 1,  dy: 0, c: '#ef4444', speed: 1.2 },
-        { x: 7 * S,  y: 7 * S, dx: -1, dy: 0, c: '#f472b6', speed: 1.15 },
-        { x: 11 * S, y: 7 * S, dx: 1,  dy: 0, c: '#38bdf8', speed: 1.15 },
-        { x: 9 * S,  y: 9 * S, dx: 0,  dy: -1, c: '#fb923c', speed: 1.1 }
+        { x: 9 * S,  y: 7 * S, dx: 1,  dy: 0, c: '#ef4444', speed: 0.96 },
+        { x: 7 * S,  y: 7 * S, dx: -1, dy: 0, c: '#f472b6', speed: 0.92 },
+        { x: 11 * S, y: 7 * S, dx: 1,  dy: 0, c: '#38bdf8', speed: 0.92 },
+        { x: 9 * S,  y: 9 * S, dx: 0,  dy: -1, c: '#fb923c', speed: 0.88 }
       ];
       power = 0;
       readyTimer = 45;
@@ -90,9 +98,10 @@
     }
 
     function stepPac() {
-      // Allow instant 180° reversal anywhere
-      if (pac.ndx === -pac.dx && pac.ndy === -pac.dy && (pac.dx !== 0 || pac.dy !== 0)) {
+      // Smooth 180° reversal with gentle slow-down & re-acceleration
+      if ((pac.ndx !== 0 || pac.ndy !== 0) && pac.ndx === -pac.dx && pac.ndy === -pac.dy && (pac.dx !== 0 || pac.dy !== 0)) {
         pac.dx = pac.ndx; pac.dy = pac.ndy;
+        pac.curSpeed = Math.min(pac.curSpeed, 0.22);
       }
 
       // Check if aligned to tile center (within speed tolerance)
@@ -100,22 +109,39 @@
       const cy = Math.round(pac.y / S) * S;
       const gx = ((Math.round(pac.x / S) % N) + N) % N;
       const gy = Math.round(pac.y / S);
+      const snapTol = Math.max(0.55, pac.curSpeed + 0.12);
 
-      if (Math.abs(pac.x - cx) <= pac.speed && Math.abs(pac.y - cy) <= pac.speed) {
-        // Snap cleanly to tile grid when turning or blocked
-        if ((pac.ndx !== pac.dx || pac.ndy !== pac.dy) && !isWall(gx + pac.ndx, gy + pac.ndy)) {
+      if (Math.abs(pac.x - cx) <= snapTol && Math.abs(pac.y - cy) <= snapTol) {
+        // Snap cleanly to tile grid when turning or starting from rest
+        if ((pac.ndx !== 0 || pac.ndy !== 0) && (pac.ndx !== pac.dx || pac.ndy !== pac.dy) && !isWall(gx + pac.ndx, gy + pac.ndy)) {
           pac.x = cx; pac.y = cy;
           pac.dx = pac.ndx; pac.dy = pac.ndy;
+          pac.curSpeed = Math.min(pac.curSpeed * 0.4, 0.25); // gently ease into the new direction
         }
-        if (isWall(gx + pac.dx, gy + pac.dy)) {
+        if ((pac.dx !== 0 || pac.dy !== 0) && isWall(gx + pac.dx, gy + pac.dy)) {
           pac.x = cx; pac.y = cy;
           pac.dx = 0; pac.dy = 0;
+          pac.curSpeed = 0;
         }
       }
 
-      pac.x = wrapX(pac.x + pac.dx * pac.speed);
-      pac.y += pac.dy * pac.speed;
-      if (pac.dx !== 0 || pac.dy !== 0) pac.face = Math.atan2(pac.dy, pac.dx);
+      // Smoothly ramp speed up over ~0.45s instead of snapping to full speed immediately
+      if (pac.dx !== 0 || pac.dy !== 0) {
+        pac.curSpeed += (pac.maxSpeed - pac.curSpeed) * 0.055;
+        if (pac.curSpeed < 0.16) pac.curSpeed = 0.16;
+        pac.targetFace = Math.atan2(pac.dy, pac.dx);
+      } else {
+        pac.curSpeed *= 0.8;
+      }
+
+      // Smoothly rotate Pac-Man's facing angle
+      let diff = pac.targetFace - pac.face;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      pac.face += diff * 0.22;
+
+      pac.x = wrapX(pac.x + pac.dx * pac.curSpeed);
+      pac.y += pac.dy * pac.curSpeed;
 
       // Eat dot / power pellet at current tile
       const eatX = ((Math.round(pac.x / S) % N) + N) % N;
@@ -137,7 +163,7 @@
     }
 
     function stepGhost(g) {
-      const spd = power > 0 ? 0.85 : g.speed;
+      const spd = power > 0 ? 0.65 : g.speed;
       const cx = Math.round(g.x / S) * S;
       const cy = Math.round(g.y / S) * S;
       const gx = ((Math.round(g.x / S) % N) + N) % N;

@@ -33,12 +33,14 @@
       { m: [[1,0,0],[1,1,1]], c: '#3b82f6' },
       { m: [[0,0,1],[1,1,1]], c: '#fb923c' }
     ];
-    let board, cur, score = 0, lines = 0, alive = true, dropT = 0, lastT = 0;
+    let board, cur, score = 0, lines = 0, alive = true, dropT = 0, lastT = 0, hardDropping = false;
     document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('tetris', '0');
 
     function newPiece() {
       const sh = SHAPES[Math.floor(Math.random()*SHAPES.length)];
-      cur = { m: sh.m.map(r=>r.slice()), c: sh.c, x: Math.floor((COLS - sh.m[0].length)/2), y: 0 };
+      const sx = Math.floor((COLS - sh.m[0].length)/2);
+      cur = { m: sh.m.map(r=>r.slice()), c: sh.c, x: sx, y: 0, vx: sx, vy: -0.6 };
+      hardDropping = false;
       if (collides(cur.m, cur.x, cur.y)) {
         alive = false; Arcade.sfxLose();
         Arcade.saveBest('tetris', score, score + ' pts');
@@ -88,14 +90,28 @@
     }
 
     function draw(ts = 0) {
-      const dt = ts - lastT; lastT = ts;
-      if (alive) {
-        dropT += dt;
-        const speed = Math.max(120, 540 - lines * 14);
-        if (dropT > speed) {
-          dropT = 0;
-          if (!collides(cur.m, cur.x, cur.y + 1)) cur.y++;
-          else merge();
+      const dt = Math.min(50, ts - lastT || 16); lastT = ts;
+      if (alive && cur) {
+        if (hardDropping) {
+          // Smooth animated glide down on Spacebar hard-drop (~0.25s instead of instant teleport)
+          cur.vx += (cur.x - cur.vx) * 0.35;
+          cur.vy += (cur.y - cur.vy) * 0.24;
+          if (Math.abs(cur.y - cur.vy) < 0.08) {
+            cur.vy = cur.y;
+            hardDropping = false;
+            merge();
+          }
+        } else {
+          // Smoothly ease visual piece position on arrow key moves & gravity steps
+          cur.vx += (cur.x - cur.vx) * 0.22;
+          cur.vy += (cur.y - cur.vy) * 0.18;
+          dropT += dt;
+          const speed = Math.max(150, 620 - lines * 14);
+          if (dropT > speed) {
+            dropT = 0;
+            if (!collides(cur.m, cur.x, cur.y + 1)) cur.y++;
+            else merge();
+          }
         }
       }
       ctx.fillStyle = '#060c1a'; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -114,7 +130,7 @@
         ctx.fillStyle = 'rgba(255,255,255,0.12)';
         cur.m.forEach((r,y) => r.forEach((v,x) => { if (v) ctx.fillRect((cur.x+x)*S+2, (gy+y)*S+2, S-4, S-4); }));
         ctx.fillStyle = cur.c;
-        cur.m.forEach((r,y) => r.forEach((v,x) => { if (v) ctx.fillRect((cur.x+x)*S+1, (cur.y+y)*S+1, S-2, S-2); }));
+        cur.m.forEach((r,y) => r.forEach((v,x) => { if (v) ctx.fillRect((cur.vx+x)*S+1, (cur.vy+y)*S+1, S-2, S-2); }));
       } else {
         ctx.fillStyle = 'rgba(5,11,22,0.85)'; ctx.fillRect(20, 210, 240, 120);
         ctx.strokeStyle = '#38bdf8'; ctx.strokeRect(20, 210, 240, 120);
@@ -128,11 +144,12 @@
 
     window.addEventListener('keydown', e => {
       if (!alive) { if (e.key === 'Enter') reset(); return; }
+      if (hardDropping) return;
       if (e.key === 'ArrowLeft' || e.key === 'a') { if (!collides(cur.m, cur.x-1, cur.y)) cur.x--; }
       else if (e.key === 'ArrowRight' || e.key === 'd') { if (!collides(cur.m, cur.x+1, cur.y)) cur.x++; }
       else if (e.key === 'ArrowDown' || e.key === 's') { e.preventDefault(); if (!collides(cur.m, cur.x, cur.y+1)) { cur.y++; score++; } }
       else if (e.key === 'ArrowUp' || e.key === 'w') { e.preventDefault(); rotate(); }
-      else if (e.code === 'Space') { e.preventDefault(); while (!collides(cur.m, cur.x, cur.y+1)) { cur.y++; score += 2; } merge(); }
+      else if (e.code === 'Space') { e.preventDefault(); while (!collides(cur.m, cur.x, cur.y+1)) { cur.y++; score += 2; } hardDropping = true; }
     });
     cv.onclick = () => { if (!alive) reset(); };
     reset();

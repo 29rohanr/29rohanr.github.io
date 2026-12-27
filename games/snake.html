@@ -23,24 +23,25 @@
   <script>
     Arcade.mountBar('🐍 NEON SNAKE');
     const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-    const N = 21, S = 20;
-    let snake, dir, nextDir, food, gold, score = 0, alive = false, wrap = false, loopId = null;
+    const N = 21, S = 20, STEP_MS = 155;
+    let snake, prevSnake, dir, nextDir, food, gold, score = 0, alive = false, wrap = false, lastStepT = 0;
     document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('snake', '0');
 
     function randCell() { return { x: Math.floor(Math.random()*N), y: Math.floor(Math.random()*N) }; }
 
     function reset() {
       snake = [{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+      prevSnake = snake.map(p => ({...p}));
       dir = {x:1,y:0}; nextDir = {x:1,y:0};
       food = randCell(); gold = null; score = 0; alive = true;
+      lastStepT = performance.now();
       document.getElementById('s-score').textContent = 'SCORE: 0';
-      clearInterval(loopId);
-      loopId = setInterval(step, 105);
       Arcade.sfxHit();
     }
 
     function step() {
       if (!alive) return;
+      prevSnake = snake.map(p => ({...p}));
       dir = nextDir;
       let nx = snake[0].x + dir.x, ny = snake[0].y + dir.y;
       if (wrap) { nx = (nx + N) % N; ny = (ny + N) % N; }
@@ -57,28 +58,45 @@
       }
       if (gold) { gold.ttl--; if (gold.ttl <= 0) gold = null; }
       document.getElementById('s-score').textContent = 'SCORE: ' + score;
-      draw();
     }
 
     function die() {
-      alive = false; clearInterval(loopId); Arcade.sfxLose();
+      alive = false; Arcade.sfxLose();
       Arcade.saveBest('snake', score, score + ' pts');
       document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('snake');
-      draw();
     }
 
-    function draw() {
+    function draw(now = performance.now()) {
+      if (alive && now - lastStepT >= STEP_MS) {
+        lastStepT = now;
+        step();
+      }
+      const alpha = alive ? Math.min(1, (now - lastStepT) / STEP_MS) : 1;
+      const ease = alpha < 0.5 ? 2 * alpha * alpha : 1 - Math.pow(-2 * alpha + 2, 2) / 2;
+
       ctx.fillStyle = '#070f20'; ctx.fillRect(0, 0, cv.width, cv.height);
       ctx.strokeStyle = 'rgba(56,189,248,0.06)';
       for (let i=0;i<=N;i++){ ctx.beginPath(); ctx.moveTo(i*S,0); ctx.lineTo(i*S,420); ctx.moveTo(0,i*S); ctx.lineTo(420,i*S); ctx.stroke(); }
 
-      if (food) { ctx.fillStyle = '#f45b84'; ctx.beginPath(); ctx.arc(food.x*S+10, food.y*S+10, 7, 0, Math.PI*2); ctx.fill(); }
-      if (gold) { ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(gold.x*S+10, gold.y*S+10, 8, 0, Math.PI*2); ctx.fill(); }
+      if (food) {
+        const pulse = 6.5 + Math.sin(now * 0.008) * 1.2;
+        ctx.fillStyle = '#f45b84'; ctx.beginPath(); ctx.arc(food.x*S+10, food.y*S+10, pulse, 0, Math.PI*2); ctx.fill();
+      }
+      if (gold) {
+        const pulse = 7.5 + Math.sin(now * 0.012) * 1.4;
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(gold.x*S+10, gold.y*S+10, pulse, 0, Math.PI*2); ctx.fill();
+      }
       if (snake) {
         const sSt = Arcade.getSettings();
         snake.forEach((p, idx) => {
+          const prev = (prevSnake && prevSnake[idx]) ? prevSnake[idx] : p;
+          const jumpWrap = Math.abs(p.x - prev.x) > 1 || Math.abs(p.y - prev.y) > 1;
+          const rx = jumpWrap ? p.x : prev.x + (p.x - prev.x) * ease;
+          const ry = jumpWrap ? p.y : prev.y + (p.y - prev.y) * ease;
           ctx.fillStyle = idx === 0 ? (sSt.playerColor || '#4ade80') : (sSt.accentColor || '#22c55e');
-          ctx.fillRect(p.x*S+2, p.y*S+2, S-4, S-4);
+          ctx.beginPath();
+          ctx.roundRect(rx*S+2, ry*S+2, S-4, S-4, idx === 0 ? 6 : 4);
+          ctx.fill();
         });
       }
       if (!alive) {
@@ -89,6 +107,7 @@
         ctx.fillStyle = '#fde047'; ctx.font = 'bold 13px monospace';
         ctx.fillText('CLICK OR PRESS ENTER TO PLAY!', 210, 232);
       }
+      requestAnimationFrame(draw);
     }
 
     window.addEventListener('keydown', e => {
@@ -99,7 +118,7 @@
     });
     cv.onclick = () => { if (!alive) reset(); };
     document.getElementById('btn-wrap').onclick = function() { wrap = !wrap; this.textContent = `Walls: ${wrap ? 'WRAP' : 'SOLID'}`; };
-    draw();
+    requestAnimationFrame(draw);
   </script>
 </body>
 </html>
