@@ -76,15 +76,15 @@
         dx: 0, dy: 0,
         ndx: 0, ndy: 0,
         curSpeed: 0,
-        maxSpeed: 1.12,
+        maxSpeed: 1.46,
         face: 0,
         targetFace: 0
       };
       ghosts = [
-        { x: 9 * S,  y: 7 * S, dx: 1,  dy: 0, c: '#ef4444', speed: 0.96 },
-        { x: 7 * S,  y: 7 * S, dx: -1, dy: 0, c: '#f472b6', speed: 0.92 },
-        { x: 11 * S, y: 7 * S, dx: 1,  dy: 0, c: '#38bdf8', speed: 0.92 },
-        { x: 9 * S,  y: 9 * S, dx: 0,  dy: -1, c: '#fb923c', speed: 0.88 }
+        { x: 9 * S,  y: 7 * S, dx: 1,  dy: 0, c: '#ef4444', speed: 1.25 },
+        { x: 7 * S,  y: 7 * S, dx: -1, dy: 0, c: '#f472b6', speed: 1.20 },
+        { x: 11 * S, y: 7 * S, dx: 1,  dy: 0, c: '#38bdf8', speed: 1.20 },
+        { x: 9 * S,  y: 9 * S, dx: 0,  dy: -1, c: '#fb923c', speed: 1.14 }
       ];
       power = 0;
       readyTimer = 45;
@@ -125,10 +125,10 @@
         }
       }
 
-      // Smoothly ramp speed up over ~0.45s instead of snapping to full speed immediately
+      // Smoothly ramp speed up (~1.3x snappier) instead of snapping to full speed immediately
       if (pac.dx !== 0 || pac.dy !== 0) {
-        pac.curSpeed += (pac.maxSpeed - pac.curSpeed) * 0.055;
-        if (pac.curSpeed < 0.16) pac.curSpeed = 0.16;
+        pac.curSpeed += (pac.maxSpeed - pac.curSpeed) * 0.072;
+        if (pac.curSpeed < 0.22) pac.curSpeed = 0.22;
         pac.targetFace = Math.atan2(pac.dy, pac.dx);
       } else {
         pac.curSpeed *= 0.8;
@@ -138,7 +138,7 @@
       let diff = pac.targetFace - pac.face;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      pac.face += diff * 0.22;
+      pac.face += diff * 0.28;
 
       pac.x = wrapX(pac.x + pac.dx * pac.curSpeed);
       pac.y += pac.dy * pac.curSpeed;
@@ -163,7 +163,7 @@
     }
 
     function stepGhost(g) {
-      const spd = power > 0 ? 0.65 : g.speed;
+      const spd = power > 0 ? 0.85 : g.speed;
       const cx = Math.round(g.x / S) * S;
       const cy = Math.round(g.y / S) * S;
       const gx = ((Math.round(g.x / S) % N) + N) % N;
