@@ -65,19 +65,188 @@ window.Arcade = (() => {
   function sfxLose() { beep(260, 0.12, 'sawtooth', 0.1); setTimeout(() => beep(180, 0.22, 'sawtooth', 0.1), 110); }
   function sfxHit() { beep(720, 0.06, 'square', 0.08); }
 
+  const LB_API = 'https://brillion-scores.brillion.workers.dev';
+  const LOWER_GAMES = new Set(['minesweeper', 'minigolf', 'reaction']);
+
+  function getUid() {
+    let uid = localStorage.getItem('ba_uid');
+    if (!uid) {
+      uid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      try { localStorage.setItem('ba_uid', uid); } catch (_) {}
+    }
+    return uid;
+  }
+
+  function detectGameId() {
+    const file = (location.pathname.split('/').pop() || '').replace(/\.html?$/i, '').toLowerCase();
+    return file || 'arcade';
+  }
+
+  let currentGameId = detectGameId();
+  let lbEl = null;
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  }
+
+  function renderLeaderboardRows(rows) {
+    if (!lbEl) return;
+    const list = lbEl.querySelector('#ba-lb-list');
+    const meta = lbEl.querySelector('#ba-lb-meta');
+    const myUid = getUid();
+    if (!rows || !rows.length) {
+      meta.textContent = 'Be the first to claim #1!';
+      list.innerHTML = `<div class="ba-lb-empty">No scores posted yet for this game. Play a round and post your best score above!</div>`;
+      return;
+    }
+    meta.textContent = `${rows.length} player${rows.length === 1 ? '' : 's'} ranked`;
+    list.innerHTML = rows.slice(0, 25).map((r, i) => {
+      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
+      const isMe = r.id === myUid;
+      return `<div class="ba-lb-row${isMe ? ' me' : ''}">
+        <div class="ba-lb-left">
+          <span class="ba-lb-rank">${medal}</span>
+          <span class="ba-lb-name">${escapeHtml(r.u)}${isMe ? ' (You)' : ''}</span>
+        </div>
+        <span class="ba-lb-score">${escapeHtml(r.d || r.s)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  async function fetchLeaderboard(gameId = currentGameId) {
+    if (!lbEl) return;
+    try {
+      const res = await fetch(`${LB_API}/arcade/leaderboard?game=${encodeURIComponent(gameId)}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      renderLeaderboardRows(data.leaderboard || []);
+    } catch (_) {
+      // Fallback to local cached leaderboard if offline
+      try {
+        const local = JSON.parse(localStorage.getItem('ba_lb_cache_' + gameId) || '[]');
+        renderLeaderboardRows(local);
+      } catch (_) {}
+    }
+  }
+
+  async function postScoreToLeaderboard(gameId, numericVal, displayVal, lowerIsBetter, usernameOverride) {
+    const name = (usernameOverride ?? localStorage.getItem('ba_username') ?? '').trim();
+    if (!name) return false;
+    const uid = getUid();
+    const statusEl = lbEl ? lbEl.querySelector('#ba-lb-status') : null;
+    try {
+      const res = await fetch(`${LB_API}/arcade/score`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          game: gameId,
+          uid,
+          username: name,
+          score: Number(numericVal),
+          display: String(displayVal ?? numericVal),
+          lowerIsBetter: !!lowerIsBetter
+        })
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      try { localStorage.setItem('ba_lb_cache_' + gameId, JSON.stringify(data.leaderboard || [])); } catch (_) {}
+      renderLeaderboardRows(data.leaderboard || []);
+      if (statusEl) {
+        statusEl.className = 'ba-lb-status';
+        statusEl.textContent = `✓ Posted ${displayVal ?? numericVal} as ${name}!`;
+      }
+      return true;
+    } catch (_) {
+      if (statusEl) {
+        statusEl.className = 'ba-lb-status err';
+        statusEl.textContent = 'Could not reach global leaderboard right now — try again in a moment.';
+      }
+      return false;
+    }
+  }
+
   function saveBest(gameId, numericVal, displayVal, lowerIsBetter = false) {
+    currentGameId = gameId || currentGameId;
+    let isBetter = false;
     try {
       const numKey = 'ba_best_num_' + gameId;
       const dispKey = 'ba_best_' + gameId;
       const prev = localStorage.getItem(numKey);
-      const isBetter = prev === null || (lowerIsBetter ? numericVal < Number(prev) : numericVal > Number(prev));
+      isBetter = prev === null || (lowerIsBetter ? numericVal < Number(prev) : numericVal > Number(prev));
       if (isBetter) {
         localStorage.setItem(numKey, String(numericVal));
         localStorage.setItem(dispKey, String(displayVal ?? numericVal));
-        return true;
       }
     } catch (_) {}
-    return false;
+    // Auto-sync new best score to global leaderboard if player already opted in with a username!
+    if (isBetter && localStorage.getItem('ba_username')) {
+      postScoreToLeaderboard(gameId, numericVal, displayVal ?? numericVal, lowerIsBetter);
+    } else if (isBetter && lbEl) {
+      const st = lbEl.querySelector('#ba-lb-status');
+      if (st) {
+        st.className = 'ba-lb-status';
+        st.textContent = `🎉 New Personal Best (${displayVal ?? numericVal})! Enter a username below to post it!`;
+      }
+    }
+    return isBetter;
+  }
+
+  function mountLeaderboard() {
+    if (lbEl || document.getElementById('ba-lb-panel')) return;
+    const host = document.querySelector('.wrap') || document.body;
+    const panel = document.createElement('section');
+    panel.id = 'ba-lb-panel';
+    panel.className = 'ba-lb-panel';
+    const savedName = localStorage.getItem('ba_username') || '';
+    panel.innerHTML = `
+      <div class="ba-lb-head">
+        <div class="ba-lb-title">🏆 GLOBAL LEADERBOARD</div>
+        <div class="ba-lb-meta" id="ba-lb-meta">Loading rankings...</div>
+      </div>
+      <div class="ba-lb-form">
+        <input type="text" id="ba-lb-name" class="ba-lb-input" maxlength="18" placeholder="Enter your username..." value="${escapeHtml(savedName)}" />
+        <button type="button" id="ba-lb-post" class="btn btn-primary" style="padding:9px 14px;font-size:12px">Post Best Score ↑</button>
+      </div>
+      <div class="ba-lb-status" id="ba-lb-status"></div>
+      <div class="ba-lb-list" id="ba-lb-list"></div>
+    `;
+    host.appendChild(panel);
+    lbEl = panel;
+
+    const nameInput = panel.querySelector('#ba-lb-name');
+    const postBtn = panel.querySelector('#ba-lb-post');
+    const statusEl = panel.querySelector('#ba-lb-status');
+
+    // Prevent game keyboard shortcuts (WASD/Arrows/Space) from triggering while typing username!
+    nameInput.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); postBtn.click(); }
+    });
+
+    postBtn.addEventListener('click', async () => {
+      const clean = nameInput.value.replace(/[^a-zA-Z0-9 _.-]/g, '').trim().slice(0, 18);
+      if (!clean) {
+        statusEl.className = 'ba-lb-status err';
+        statusEl.textContent = 'Please enter a username first!';
+        nameInput.focus();
+        return;
+      }
+      try { localStorage.setItem('ba_username', clean); } catch (_) {}
+      const bestNumRaw = localStorage.getItem('ba_best_num_' + currentGameId);
+      const bestDisp = localStorage.getItem('ba_best_' + currentGameId);
+      if (bestNumRaw === null) {
+        statusEl.className = 'ba-lb-status err';
+        statusEl.textContent = 'Play at least 1 round to record a best score first!';
+        return;
+      }
+      postBtn.disabled = true;
+      postBtn.textContent = 'Posting...';
+      await postScoreToLeaderboard(currentGameId, Number(bestNumRaw), bestDisp || bestNumRaw, LOWER_GAMES.has(currentGameId), clean);
+      postBtn.disabled = false;
+      postBtn.textContent = 'Post Best Score ↑';
+    });
+
+    fetchLeaderboard(currentGameId);
   }
 
   function getBest(gameId, fallback = '—') {
@@ -94,6 +263,7 @@ window.Arcade = (() => {
       <a href="../" class="back-btn">← Arcade</a>
       <div class="bar-title">${title}</div>
       <div class="bar-right">
+        <button id="ba-lb-jump" class="mute-btn" title="Global Leaderboard">🏆</button>
         <button id="ba-settings-toggle" class="mute-btn" title="Customize Volume & Colors">⚙️ Settings</button>
         <button id="ba-mute" class="mute-btn" title="Toggle Sound">${muted ? '🔇' : '🔊'}</button>
       </div>
@@ -153,6 +323,22 @@ window.Arcade = (() => {
       drawer.classList.toggle('open');
       beep(540, 0.04);
     });
+
+    bar.querySelector('#ba-lb-jump').addEventListener('click', () => {
+      if (!lbEl) mountLeaderboard();
+      if (lbEl) {
+        lbEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        lbEl.querySelector('#ba-lb-name')?.focus();
+      }
+      beep(620, 0.04);
+    });
+
+    // Mount the live Global Leaderboard panel automatically on every game page
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', mountLeaderboard);
+    } else {
+      mountLeaderboard();
+    }
 
     const volEl = drawer.querySelector('#ba-vol-slider');
     const volVal = drawer.querySelector('#ba-vol-val');

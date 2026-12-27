@@ -112,3 +112,52 @@ canvas.arcade-canvas {
   text-align: center; margin-top: 12px; font-size: 12px; color: var(--muted);
   font-family: var(--font-mono);
 }
+
+/* Universal Global Leaderboard Panel (mounted on all 24 arcade games) */
+.ba-lb-panel {
+  margin-top: 18px;
+  background: rgba(13, 23, 44, 0.94);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.ba-lb-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.ba-lb-title {
+  font-family: var(--font-pixel); font-size: 13.5px; color: var(--gold);
+  display: flex; align-items: center; gap: 6px;
+}
+.ba-lb-meta { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+.ba-lb-form {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+}
+.ba-lb-input {
+  flex: 1; min-width: 150px; padding: 9px 12px; border-radius: 10px;
+  border: 1.5px solid #264268; background: #071021; color: #fff;
+  font-family: var(--font-mono); font-size: 13px; font-weight: 700; outline: none;
+}
+.ba-lb-input:focus { border-color: var(--cyan); }
+.ba-lb-status {
+  font-family: var(--font-mono); font-size: 11.5px; color: var(--green);
+  margin-bottom: 10px; min-height: 16px;
+}
+.ba-lb-status.err { color: var(--red); }
+.ba-lb-list {
+  display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto;
+}
+.ba-lb-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 12px; border-radius: 10px; background: #091326;
+  border: 1px solid #1b2f52; font-family: var(--font-mono); font-size: 12.5px;
+}
+.ba-lb-row.me { border-color: var(--gold); background: rgba(253, 224, 71, 0.08); }
+.ba-lb-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ba-lb-rank { min-width: 28px; font-weight: 800; color: var(--muted); }
+.ba-lb-name { font-weight: 700; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ba-lb-score { font-weight: 800; color: var(--gold); white-space: nowrap; }
+.ba-lb-empty {
+  text-align: center; padding: 14px; font-family: var(--font-mono); font-size: 12px; color: var(--muted);
+}
