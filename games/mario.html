@@ -72,99 +72,96 @@
       const th = WORLD_THEMES[wIdx];
       const rng = makeSeededRng(wIdx + 101);
       const diff = wIdx / 24; // 0.0 (World 1) -> 1.0 (World 25)
-      const curve = Math.pow(diff, 1.25); // Smooth steady escalation across all 25 worlds (no impossible cliff at W20!)
-      const isNightmare = wIdx >= 19; // Worlds 20-25 keep the elite badge & intense feel, scaled fairly from W19!
-      const nmLevel = isNightmare ? (wIdx - 18) : 0; // 1 (W20) -> 6 (W25)
-      const width = 56 + Math.floor(wIdx * 2.4); // Smooth 56 -> 114 tiles
+      const curve = Math.pow(diff, 0.92); // Fast, aggressive difficulty ramp right from World 1 -> World 25!
+      const isNightmare = wIdx >= 19;
+      const nmLevel = isNightmare ? (wIdx - 18) : 0;
+      const width = 62 + Math.floor(wIdx * 2.5); // 62 -> 122 tiles
       const flagX = width - 5;
 
-      // Progressive gaps — ALWAYS 100% doable! Max 4 tiles (with stepping stone on 4-tile gaps) & >= 6-tile solid runways!
+      // Aggressive yet 100% doable gaps (max 4 tiles with precision stepping stone, >= 5-tile runways!)
       const gaps = [];
-      let gx = 12 + Math.floor(rng() * 4);
-      while (gx < flagX - 9) {
-        let gLen = 2;
-        if (wIdx >= 4 && rng() < 0.25 + curve * 0.55) gLen = 3;
-        if (wIdx >= 15 && rng() < (curve - 0.5) * 0.65) gLen = 4;
+      let gx = 10 + Math.floor(rng() * 3);
+      while (gx < flagX - 8) {
+        let gLen = 2 + (rng() < 0.35 + curve * 0.55 ? 1 : 0);
+        if (wIdx >= 9 && rng() < 0.15 + curve * 0.55) gLen = 4;
         gaps.push([gx, gx + gLen - 1]);
-        const spacing = Math.max(6, Math.round(13 - curve * 6.2) + Math.floor(rng() * 4));
+        const spacing = Math.max(5, Math.round(10 - curve * 4.8) + Math.floor(rng() * 3));
         gx += gLen + spacing;
       }
       const inGap = (x) => gaps.some(([a,b]) => x >= a && x <= b);
       const nearGap = (x, pad = 2) => gaps.some(([a,b]) => x >= a - pad && x <= b + pad);
 
-      // Progressive pipes — max height 3 tiles so Mario can ALWAYS jump cleanly over every pipe!
+      // Tighter pipes (max height 3 tiles so Mario can always clear them cleanly!)
       const pipes = [];
-      let px = 10 + Math.floor(rng() * 4);
-      while (px < flagX - 8) {
+      let px = 9 + Math.floor(rng() * 3);
+      while (px < flagX - 7) {
         if (!nearGap(px, 2) && !nearGap(px + 1, 2)) {
-          const h = 2 + (wIdx >= 6 && rng() < 0.25 + curve * 0.55 ? 1 : 0);
+          const h = 2 + (rng() < 0.35 + curve * 0.55 ? 1 : 0);
           pipes.push([px, Math.min(3, h)]);
-          px += Math.max(8, Math.round(14 - curve * 5.2) + Math.floor(rng() * 4));
+          px += Math.max(6, Math.round(11 - curve * 4.8) + Math.floor(rng() * 3));
         } else {
           px += 3;
         }
       }
       const nearPipe = (x) => pipes.some(([p]) => Math.abs(x - p) <= 2);
 
-      // Brick / ? / Mushroom blocks (plus guaranteed mid-air stepping stones over 4-tile gaps + 2 Mushrooms on W15+!)
+      // Brick / ? / Mushroom blocks (1 Mushroom per world + rooftop Goomba ambushes from W7+!)
       const blocks = [];
       const coins = [];
       const roofEnemies = [];
-      let mushCount = 0;
-      const targetMush = wIdx >= 14 ? 2 : 1;
-      for (let x = 6; x < flagX - 5; x += 4 + Math.floor(rng() * 3)) {
+      let mushPlaced = false;
+      for (let x = 6; x < flagX - 5; x += 4 + Math.floor(rng() * 2)) {
         if (nearPipe(x)) continue;
-        const row = inGap(x) ? 5 : (rng() < 0.35 ? 4 : 6);
+        const row = inGap(x) ? 5 : (rng() < 0.38 ? 4 : 6);
         const run = 2 + Math.floor(rng() * 2);
         for (let k = 0; k < run && x + k < flagX - 4; k++) {
           let tp = 'B';
-          if (mushCount === 0 && k === 1 && x >= 8) { tp = 'M'; mushCount++; }
-          else if (mushCount < targetMush && k === 1 && x >= Math.floor(flagX * 0.52)) { tp = 'M'; mushCount++; }
-          else if (rng() < 0.36) tp = '?';
+          if (!mushPlaced && k === 1 && x >= 10) { tp = 'M'; mushPlaced = true; }
+          else if (rng() < 0.32) tp = '?';
           blocks.push([x + k, row, tp]);
-          if (rng() < 0.5) coins.push([x + k, row - 2]);
+          if (rng() < 0.45) coins.push([x + k, row - 2]);
         }
-        // Gradual rooftop Goombas starting smoothly at World 16+ (never over a gap!)
-        if (wIdx >= 15 && !inGap(x) && !nearGap(x, 1) && rng() < (0.12 + (wIdx - 15) * 0.032)) {
+        // Rooftop ambush Goombas starting right at World 7+!
+        if (wIdx >= 6 && !inGap(x) && !nearGap(x, 1) && rng() < (0.20 + curve * 0.38)) {
           roofEnemies.push({
             gx: x,
             gy: row - 1,
-            speed: 1.55 + curve * 0.95,
-            fast: rng() < 0.5,
-            hunter: wIdx >= 18 && rng() < 0.35,
-            hopper: false
+            speed: Math.min(3.0, 1.85 + curve * 1.15),
+            fast: rng() < 0.65,
+            hunter: wIdx >= 10 && rng() < (0.25 + curve * 0.4),
+            hopper: wIdx >= 15 && rng() < 0.25
           });
         }
       }
-      // Always place jump-guide coins above gaps + guaranteed stepping-stone brick over any 4-tile gap!
+      // Jump-guide coins + precision 1-tile stepping stone over every 4-tile gap so all jumps are 100% doable!
       gaps.forEach(([a, b]) => {
         const mid = Math.floor((a + b) / 2);
         coins.push([mid, 4]);
         if (b - a >= 2) coins.push([mid + 1, 3]);
         if (b - a >= 3) {
           blocks.push([mid, 6, 'B']);
-          blocks.push([mid + 1, 6, 'B']);
         }
       });
 
-      // Smoothly escalating Goombas from World 1 -> World 25 (challenging & busy on W20+, 100% beatable!)
+      // High-intensity Goomba waves (2x harder right from W1, steeply escalating to W25 — always 100% doable!)
       const enemies = [...roofEnemies];
-      const enemyStep = Math.max(4, Math.round(10 - curve * 5.6));
-      for (let x = 9; x < flagX - 4; x += enemyStep + Math.floor(rng() * 3)) {
+      const enemyStep = Math.max(2, Math.round(6.2 - curve * 3.8));
+      for (let x = 8; x < flagX - 4; x += enemyStep + Math.floor(rng() * 2)) {
         if (!inGap(x) && !nearPipe(x)) {
-          // Occasional 2-Goomba packs starting smoothly at World 13+
-          const packSize = (wIdx >= 12 && rng() < (0.12 + (wIdx - 12) * 0.035)) ? 2 : 1;
+          let packSize = 1;
+          if (wIdx >= 3 && rng() < (0.22 + curve * 0.48)) packSize = 2;
+          if (wIdx >= 15 && rng() < (0.14 + (wIdx - 15) * 0.03)) packSize = 3;
           for (let k = 0; k < packSize; k++) {
-            const ex = x + k * 0.9;
+            const ex = x + k * 0.85;
             if (ex >= flagX - 4 || inGap(Math.floor(ex)) || nearPipe(Math.floor(ex))) continue;
-            const fast = wIdx >= 5 && rng() < (0.12 + curve * 0.52);
-            const hunter = wIdx >= 11 && rng() < (0.08 + (wIdx - 11) * 0.034);
-            const hopper = wIdx >= 15 && rng() < (0.08 + (wIdx - 15) * 0.028);
-            const baseSpd = 1.2 + curve * 1.15;
+            const fast = wIdx >= 1 && rng() < (0.25 + curve * 0.55);
+            const hunter = wIdx >= 4 && rng() < (0.18 + curve * 0.52);
+            const hopper = wIdx >= 7 && rng() < (0.16 + curve * 0.38);
+            const baseSpd = 1.65 + curve * 1.35;
             enemies.push({
               gx: ex,
               gy: 8,
-              speed: Math.min(2.65, baseSpd * (fast ? 1.22 : 1.0)),
+              speed: Math.min(3.15, baseSpd * (fast ? 1.22 : 1.0)),
               fast,
               hunter,
               hopper
@@ -293,11 +290,11 @@
         hopCd: Math.floor(Math.random() * 55) + 25,
         alive: true
       }));
-      // World 18+: Select pipes launch 1 fair ambush Goomba as Mario approaches!
-      pipeSpawners = i >= 17 ? L.pipes.filter((_, pi) => pi % 2 === 0).map(([gx, h]) => ({
+      // World 10+: Pipes launch ambush Goombas as Mario approaches (1 per pipe on W10-17, 2 on W18-25!)
+      pipeSpawners = i >= 9 ? L.pipes.map(([gx, h]) => ({
         x: gx * T + 18,
         y: (8 - h) * T,
-        left: 1,
+        left: i >= 17 ? 2 : 1,
         cd: 0
       })) : [];
       mush = []; popups = [];
@@ -443,28 +440,28 @@
           }
         }
 
-        // World 18+ Fair Pipe Ambush Goomba Spawners (never spawns right on top of Mario!)
+        // World 10+ Pipe Ambush Goomba Spawners (safe distance so Mario can react!)
         if (pipeSpawners && pipeSpawners.length) {
           for (const sp of pipeSpawners) {
             if (sp.cd > 0) sp.cd--;
             const dist = Math.abs(sp.x - p.x);
-            if (sp.left > 0 && sp.cd <= 0 && dist < 320 && dist > 115) {
+            if (sp.left > 0 && sp.cd <= 0 && dist < 340 && dist > 105) {
               sp.left--;
-              sp.cd = 120;
+              sp.cd = Math.max(70, 110 - lvlIdx * 2);
               const dir = p.x < sp.x ? -1 : 1;
-              const spd = Math.min(2.45, 1.9 + (lvlIdx - 17) * 0.07);
+              const spd = Math.min(2.85, 2.0 + (lvlIdx - 9) * 0.06);
               ents.push({
                 x: sp.x,
                 y: sp.y - 6,
                 vx: dir * spd,
                 speed: spd,
-                vy: -5.8,
+                vy: -6.2,
                 w: 28,
                 h: 28,
                 fast: true,
-                hunter: lvlIdx >= 20,
-                hopper: false,
-                hopCd: 85,
+                hunter: lvlIdx >= 13,
+                hopper: lvlIdx >= 19 && Math.random() < 0.35,
+                hopCd: 70,
                 alive: true
               });
               Arcade.beep(260, 0.06, 'sawtooth');
@@ -472,12 +469,12 @@
           }
         }
 
-        // Enemies (fair Hunter AI & moderate Winged Hoppers so every world is 100% beatable!)
+        // Enemies (aggressive Hunter AI & Winged Hoppers scaling steeply across Worlds 1-25!)
         for (const e of ents) {
           if (!e.alive) continue;
           const dx = p.x - e.x;
-          if (Math.abs(dx) < 540) {
-            if (e.hunter && Math.abs(dx) < 280 && Math.abs(dx) > 42) {
+          if (Math.abs(dx) < 580) {
+            if (e.hunter && Math.abs(dx) < 310 && Math.abs(dx) > 34) {
               const targetDir = dx > 0 ? 1 : -1;
               if (Math.sign(e.vx) !== targetDir) {
                 e.vx = targetDir * (e.speed || Math.abs(e.vx));
@@ -485,10 +482,10 @@
             }
             if (e.hopper) {
               e.hopCd--;
-              if (e.onGround && e.hopCd <= 0 && Math.abs(dx) < 270 && Math.abs(dx) > 48) {
-                e.vy = -(5.8 + Math.random() * 0.8);
+              if (e.onGround && e.hopCd <= 0 && Math.abs(dx) < 300 && Math.abs(dx) > 40) {
+                e.vy = -(6.5 + Math.random() * 1.0);
                 e.onGround = false;
-                e.hopCd = Math.max(78, 115 - (L.nmLevel || 0) * 5);
+                e.hopCd = Math.max(52, 92 - Math.floor(lvlIdx * 1.5));
               }
             }
             moveEntity(e, false);
