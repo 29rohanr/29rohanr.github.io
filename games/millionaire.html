@@ -151,6 +151,18 @@
     .cheque-svg { display: block; margin: 6px auto 0; max-width: 100%; border-radius: 10px; border: 1px solid rgba(56,189,248,0.45); }
     @keyframes cheerJump { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
     .aud-person.standing { animation: cheerJump 0.45s ease-in-out infinite; }
+    .ll-picker { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 4px 0 6px; }
+    .ll-pick-btn { padding: 10px 14px; border-radius: 10px; border: 2px solid #334155; background: rgba(15,23,42,0.88); color: #e2e8f0; font-family: var(--font-mono); font-size: 12px; font-weight: 800; cursor: pointer; transition: all 0.15s; }
+    .ll-pick-btn.selected { border-color: #38bdf8; background: rgba(56,189,248,0.26); color: #e0f2fe; box-shadow: 0 0 18px rgba(56,189,248,0.35); }
+    .redemption-overlay { position: absolute; inset: 0; z-index: 20; background: rgba(5, 10, 24, 0.94); backdrop-filter: blur(8px); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 18px; text-align: center; overflow-y: auto; }
+    .redemption-overlay.show { display: flex; }
+    .red-card { width: 100%; max-width: 560px; background: linear-gradient(180deg, #0d1d42, #081229); border: 2px solid #38bdf8; border-radius: 14px; padding: 16px; box-shadow: 0 0 34px rgba(56,189,248,0.22); }
+    .red-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    @media (max-width: 560px) { .red-opts { grid-template-columns: 1fr; } }
+    .red-opt { padding: 10px 12px; border-radius: 9px; border: 1.5px solid #2b4a78; background: #0d1a34; color: #f8fafc; font-family: var(--font-mono); font-size: 12px; font-weight: 700; cursor: pointer; text-align: left; }
+    .red-opt:hover:not(:disabled) { border-color: #38bdf8; background: #162952; }
+    .red-opt.ok { background: rgba(34,197,94,0.3); border-color: #22c55e; color: #86efac; }
+    .red-opt.bad { background: rgba(239,68,68,0.3); border-color: #ef4444; color: #fecaca; }
   </style>
 </head>
 <body class="light-normal">
@@ -162,10 +174,19 @@
           <div class="spotlight s2"></div>
 
           <div id="start-curtain" class="start-curtain">
-            <img src="img/host-regis.jpg" alt="Regis Philbin" style="width:92px;height:92px;border-radius:50%;object-fit:cover;object-position:top;border:3px solid #38bdf8;box-shadow:0 0 26px rgba(56,189,248,0.55)" />
-            <div style="font-family:var(--font-pixel);font-size:19px;color:#7dd3fc">WHO WANTS TO BE A MILLIONAIRE</div>
-            <div class="mono" style="font-size:12.5px;color:#e2e8f0;max-width:440px">Take your seat in the Hot Seat! Your host will narrate Question 1 and all 4 options live.</div>
-            <button class="btn btn-cyan" id="btn-enter-hotseat" style="font-size:14px;padding:12px 24px">🔥 SIT IN THE HOT SEAT &amp; START SHOW ↑</button>
+            <img src="img/host-regis.jpg" alt="Regis Philbin" style="width:84px;height:84px;border-radius:50%;object-fit:cover;object-position:top;border:3px solid #38bdf8;box-shadow:0 0 26px rgba(56,189,248,0.55)" />
+            <div style="font-family:var(--font-pixel);font-size:18px;color:#7dd3fc">WHO WANTS TO BE A MILLIONAIRE</div>
+            <div class="mono" style="font-size:12px;color:#e2e8f0;max-width:460px">You get <strong>3 Lifelines</strong>: 📊 Ask Audience, 📞 Phone a Friend, plus your choice below! Answer Q10 right to unlock the <strong>10-Question Redemption Round</strong>!</div>
+            <div class="mono" style="font-size:11.5px;color:#fde047;font-weight:800">CHOOSE YOUR 3RD LIFELINE:</div>
+            <div class="ll-picker">
+              <button type="button" class="ll-pick-btn selected" id="pick-fifty">✂️ 50:50 (Remove 2 Wrong)</button>
+              <button type="button" class="ll-pick-btn" id="pick-dip">🎯 Double Dip (2 Guesses)</button>
+            </div>
+            <button class="btn btn-cyan" id="btn-enter-hotseat" style="font-size:14px;padding:11px 22px">🔥 SIT IN THE HOT SEAT &amp; START SHOW ↑</button>
+          </div>
+
+          <div id="redemption-overlay" class="redemption-overlay">
+            <div class="red-card" id="red-card"></div>
           </div>
 
           <div class="studio-top-row">
@@ -198,7 +219,7 @@
               <button class="ll-btn" id="ll-50">✂️ 50:50</button>
               <button class="ll-btn" id="ll-aud">📊 Ask Audience</button>
               <button class="ll-btn" id="ll-phone">📞 Phone a Friend</button>
-              <button class="ll-btn" id="ll-switch">🔄 Switch</button>
+              <button class="ll-btn" id="ll-dip">🎯 Double Dip</button>
               <button class="voice-btn" id="btn-voice">🎙️ Host Voice: ON</button>
               <span class="stat-pill" id="unseen-pill" style="font-size:10.5px;color:#94a3b8;margin-left:auto">7,560-Question Bank</span>
             </div>
@@ -309,7 +330,7 @@
       { q: 'Which 1905 Einstein paper introduced the equation E = mc²?', o: ['Photoelectric Effect','Brownian Motion','Does the Inertia of a Body Depend Upon Its Energy Content?','General Theory of Relativity'], a: 2 }
     ];
 
-    let gameQs = [], idx = 0, locked = false, used = {}, curQ = null;
+    let gameQs = [], idx = 0, locked = false, doubleDipActive = false, used = {}, curQ = null, chosenThird = 'fifty', redemptionBonus = 0;
     let timerId = null, timeLeft = 0, maxTime = 30, timerPaused = false, audInterval = null, phoneTimers = [];
     let audVidRaf = null, friendVidRaf = null;
     const VID_IMGS = {};
@@ -832,7 +853,7 @@
     }
 
     function loadQ(override) {
-      locked = false; curQ = override || gameQs[idx];
+      locked = false; doubleDipActive = false; curQ = override || gameQs[idx];
       setStudioMood('normal');
       sfxSuspense();
       const tierLabel = idx < 5 ? 'EASY' : (idx < 10 ? 'MEDIUM' : (idx < 13 ? 'HARD' : '🔥 MILLION-DOLLAR TIER'));
@@ -867,8 +888,8 @@
 
       setTimeout(() => {
         btn.classList.remove('locked');
-        stopTimer();
         if (i === curQ.a) {
+          stopTimer();
           btn.classList.add('correct');
           setStudioMood('win');
           if (idx >= 13 || SAFE.has(idx)) sfxFanfare(); else Arcade.sfxWin();
@@ -889,11 +910,24 @@
 
           if (idx === 14) {
             end(`🎉 MILLIONAIRE!! You conquered all 15 questions and won ${PRIZES[14]}!!`, PRIZES[14]);
+          } else if (idx === 9) {
+            speakHost(`YES!! You hit $32,000! Now it's time for the 10-Question Redemption Round! Get 8 out of 10 right to keep $25,000 bonus cash OR revive a used lifeline!`, 'jackpot');
+            setTimeout(() => startRedemptionRound(), 1800);
           } else {
             speakHost(`YES!! That is the RIGHT answer!! You just won ${PRIZES[idx]}!`, idx >= 13 ? 'jackpot' : 'win');
             setTimeout(() => { idx++; loadQ(); }, idx >= 11 ? 2200 : 1500);
           }
         } else {
+          if (doubleDipActive) {
+            doubleDipActive = false; locked = false; setTimerPaused(false);
+            btn.classList.add('wrong'); btn.disabled = true;
+            setStudioMood('normal');
+            Arcade.beep(240, 0.14, 'sawtooth');
+            speakHost('Ooh! Not that one — but Double Dip gives you one more guess!', 'lifeline');
+            showBanner('🎯 Double Dip saved you! You have 1 more guess on this question.');
+            return;
+          }
+          stopTimer();
           btn.classList.add('wrong');
           document.querySelector(`.opt-btn[data-i="${curQ.a}"]`)?.classList.add('correct');
           setStudioMood('wrong');
@@ -905,10 +939,129 @@
 
     function end(m, wonAmount = '$0') {
       locked = true; stopTimer();
-      showBanner(m);
-      showPrizeTransfer(wonAmount);
+      const finalAmt = redemptionBonus > 0 ? `${wonAmount} + $25,000 Bonus` : wonAmount;
+      showBanner(redemptionBonus > 0 ? `${m} (+$25,000 Redemption Bonus kept!)` : m);
+      showPrizeTransfer(finalAmt);
       document.getElementById('btn-restart').style.display = 'inline-block';
       document.getElementById('btn-walk').style.display = 'none';
+    }
+
+    function applyThirdLifeline() {
+      document.getElementById('ll-50').style.display = chosenThird === 'fifty' ? '' : 'none';
+      document.getElementById('ll-dip').style.display = chosenThird === 'dip' ? '' : 'none';
+    }
+
+    function pickRedemptionQuestions() {
+      const pool = [];
+      if (massiveMilTiers && massiveMilTiers.length >= 10) {
+        for (let s = 0; s < 10; s++) {
+          const tier = massiveMilTiers[s];
+          if (tier && tier.length) {
+            const [q, o, a] = tier[Math.floor(Math.random() * tier.length)];
+            pool.push(shuffleOptions({ q, o, a }));
+          }
+        }
+      }
+      if (pool.length < 10) {
+        const fallback = [...EASY_BANK, ...MED_BANK, ...HARD_BANK].sort(() => Math.random() - 0.5);
+        while (pool.length < 10 && fallback.length) pool.push(shuffleOptions(fallback.pop()));
+      }
+      return pool.slice(0, 10);
+    }
+
+    function startRedemptionRound() {
+      stopTimer();
+      locked = true;
+      const overlay = document.getElementById('redemption-overlay');
+      const card = document.getElementById('red-card');
+      const rQs = pickRedemptionQuestions();
+      let rIdx = 0, rScore = 0, rBusy = false;
+      overlay.classList.add('show');
+
+      const renderRedQ = () => {
+        if (rIdx >= 10) { renderRedResult(); return; }
+        rBusy = false;
+        const rq = rQs[rIdx];
+        const L = ['A','B','C','D'];
+        card.innerHTML = `
+          <div style="font-family:var(--font-pixel);font-size:15px;color:#7dd3fc;margin-bottom:4px">⚡ Q10 REDEMPTION ROUND</div>
+          <div class="mono" style="font-size:11.5px;color:#fde047;margin-bottom:10px">QUESTION ${rIdx + 1} / 10 · SCORE: <strong>${rScore} / 10</strong> (Need 8+ to Win Reward!)</div>
+          <div style="font-size:15px;font-weight:700;color:#fff;line-height:1.4;margin-bottom:6px">${rq.q}</div>
+          <div class="red-opts">${rq.o.map((t, k) => `<button type="button" class="red-opt" data-k="${k}"><span style="color:#7dd3fc">${L[k]}:</span> ${t}</button>`).join('')}</div>
+        `;
+        card.querySelectorAll('.red-opt').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (rBusy) return;
+            rBusy = true;
+            const k = Number(btn.dataset.k);
+            card.querySelectorAll('.red-opt').forEach(b => b.disabled = true);
+            if (k === rq.a) {
+              rScore++;
+              btn.classList.add('ok');
+              Arcade.beep(780, 0.08);
+            } else {
+              btn.classList.add('bad');
+              card.querySelector(`.red-opt[data-k="${rq.a}"]`)?.classList.add('ok');
+              Arcade.beep(220, 0.12, 'sawtooth');
+            }
+            setTimeout(() => { rIdx++; renderRedQ(); }, 620);
+          });
+        });
+      };
+
+      const finishRedemption = (bannerMsg) => {
+        overlay.classList.remove('show');
+        idx++;
+        loadQ();
+        if (bannerMsg) showBanner(bannerMsg);
+      };
+
+      const renderRedResult = () => {
+        if (rScore >= 8) {
+          sfxFanfare();
+          const usedList = [];
+          if (chosenThird === 'fifty' && used.f) usedList.push({ key: 'f', id: 'll-50', label: '✂️ 50:50' });
+          if (chosenThird === 'dip' && used.d) usedList.push({ key: 'd', id: 'll-dip', label: '🎯 Double Dip' });
+          if (used.a) usedList.push({ key: 'a', id: 'll-aud', label: '📊 Ask Audience' });
+          if (used.p) usedList.push({ key: 'p', id: 'll-phone', label: '📞 Phone a Friend' });
+
+          speakHost(`Unbelievable!! You scored ${rScore} out of 10 in the Redemption Round! Choose whether to keep $25,000 bonus cash or revive a used lifeline!`, 'jackpot');
+          card.innerHTML = `
+            <div style="font-family:var(--font-pixel);font-size:16px;color:#4ade80;margin-bottom:6px">🏆 REDEMPTION WON! (${rScore}/10)</div>
+            <div class="mono" style="font-size:12px;color:#e2e8f0;margin-bottom:14px">Choose your reward before entering Question 11 ($64,000):</div>
+            <div style="display:flex;flex-direction:column;gap:8px;align-items:center">
+              <button type="button" class="btn btn-gold" id="red-keep-cash" style="width:100%;max-width:340px">💰 Keep $25,000 Bonus Cash</button>
+              ${usedList.length
+                ? usedList.map(u => `<button type="button" class="btn btn-cyan red-revive" data-key="${u.key}" data-id="${u.id}" style="width:100%;max-width:340px">✨ Bring Back ${u.label}</button>`).join('')
+                : `<div class="mono" style="font-size:11px;color:#94a3b8">(All 3 lifelines are still unused — take the $25,000 Bonus Cash!)</div>`}
+            </div>
+          `;
+          card.querySelector('#red-keep-cash').addEventListener('click', () => {
+            redemptionBonus += 25000;
+            Arcade.sfxWin();
+            finishRedemption('💰 Redemption Bonus! You banked +$25,000 extra cash!');
+          });
+          card.querySelectorAll('.red-revive').forEach(b => {
+            b.addEventListener('click', () => {
+              used[b.dataset.key] = false;
+              const llEl = document.getElementById(b.dataset.id);
+              if (llEl) llEl.disabled = false;
+              Arcade.sfxWin();
+              finishRedemption(`✨ Redemption Reward! ${b.textContent.replace('✨ Bring Back ', '')} has been revived!`);
+            });
+          });
+        } else {
+          speakHost(`You scored ${rScore} out of 10 — needed 8 for the Redemption reward! Let's head into Question 11!`, 'lifeline');
+          card.innerHTML = `
+            <div style="font-family:var(--font-pixel);font-size:16px;color:#f87171;margin-bottom:6px">REDEMPTION COMPLETE (${rScore}/10)</div>
+            <div class="mono" style="font-size:12px;color:#cbd5e1;margin-bottom:14px">You needed at least 8/10 to unlock the bonus cash or lifeline revival. Your $32,000 Safe Haven is still locked in!</div>
+            <button type="button" class="btn btn-cyan" id="red-cont">▶ Continue to Question 11</button>
+          `;
+          card.querySelector('#red-cont').addEventListener('click', () => finishRedemption(''));
+        }
+      };
+
+      renderRedQ();
     }
 
     document.getElementById('ll-50').onclick = function() {
@@ -1115,13 +1268,11 @@
       }, 1300));
     };
 
-    document.getElementById('ll-switch').onclick = function() {
-      if (locked || used.s) return; used.s = true; this.disabled = true;
-      const bank = idx < 5 ? EASY_BANK : (idx < 10 ? MED_BANK : (idx < 13 ? HARD_BANK : JACKPOT_BANK));
-      const alt = shuffleOptions(bank[Math.floor(Math.random() * bank.length)]);
-      loadQ(alt);
-      showBanner('🔄 Question switched!');
+    document.getElementById('ll-dip').onclick = function() {
+      if (locked || used.d) return; used.d = true; this.disabled = true; doubleDipActive = true;
+      showBanner('🎯 Double Dip active! You get TWO guesses on this question.');
       Arcade.sfxHit();
+      speakHost('Double Dip activated! You get two shots at this question!', 'lifeline');
     };
 
     const voiceBtn = document.getElementById('btn-voice');
@@ -1140,17 +1291,32 @@
     };
 
     document.getElementById('btn-restart').onclick = () => {
-      gameQs = pickSession(); idx = 0; used = {};
-      ['ll-50','ll-aud','ll-phone','ll-switch'].forEach(id => document.getElementById(id).disabled = false);
+      gameQs = pickSession(); idx = 0; used = {}; redemptionBonus = 0; doubleDipActive = false;
+      ['ll-50','ll-aud','ll-phone','ll-dip'].forEach(id => document.getElementById(id).disabled = false);
       document.getElementById('btn-restart').style.display = 'none';
       document.getElementById('btn-walk').style.display = 'inline-block';
-      loadQ();
+      document.getElementById('start-curtain').style.display = 'flex';
     };
+
+    const pickFiftyBtn = document.getElementById('pick-fifty');
+    const pickDipBtn = document.getElementById('pick-dip');
+    pickFiftyBtn.addEventListener('click', () => {
+      chosenThird = 'fifty';
+      pickFiftyBtn.classList.add('selected'); pickDipBtn.classList.remove('selected');
+      Arcade.beep(580, 0.04);
+    });
+    pickDipBtn.addEventListener('click', () => {
+      chosenThird = 'dip';
+      pickDipBtn.classList.add('selected'); pickFiftyBtn.classList.remove('selected');
+      Arcade.beep(640, 0.04);
+    });
 
     gameQs = pickSession();
     renderLadder();
+    applyThirdLifeline();
     document.getElementById('btn-enter-hotseat').addEventListener('click', () => {
       document.getElementById('start-curtain').style.display = 'none';
+      applyThirdLifeline();
       refreshVoices();
       loadQ();
     });
