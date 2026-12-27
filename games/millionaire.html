@@ -919,8 +919,7 @@
       badge.textContent = `⏱️ ${timeLeft}s`;
 
       timerId = setInterval(() => {
-        if (locked) { stopTimer(); return; }
-        if (timerPaused) return;
+        if (locked || timerPaused) return;
         timeLeft--;
         fill.style.width = `${Math.max(0, (timeLeft / maxTime) * 100)}%`;
         badge.textContent = `⏱️ ${timeLeft}s`;
