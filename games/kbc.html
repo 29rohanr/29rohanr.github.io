@@ -174,6 +174,27 @@
     .red-opt:hover:not(:disabled) { border-color: #fde047; background: #162952; }
     .red-opt.ok { background: rgba(34,197,94,0.3); border-color: #22c55e; color: #86efac; }
     .red-opt.bad { background: rgba(239,68,68,0.3); border-color: #ef4444; color: #fecaca; }
+    .q-trans-overlay {
+      position: absolute; inset: 0; z-index: 18;
+      background: radial-gradient(circle at 50% 45%, rgba(30,58,138,0.92), rgba(5,10,24,0.97));
+      backdrop-filter: blur(8px);
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      text-align: center; padding: 24px;
+      animation: transFade 0.25s ease forwards;
+    }
+    .q-trans-overlay.show { display: flex; }
+    .q-trans-overlay.tier-2 { background: radial-gradient(circle at 50% 45%, rgba(88,28,135,0.94), rgba(7,10,24,0.98)); }
+    .q-trans-overlay.tier-3 { background: radial-gradient(circle at 50% 45%, rgba(127,29,29,0.95), rgba(4,6,16,0.99)); }
+    .q-trans-num { font-family: var(--font-mono); font-size: 13px; font-weight: 800; color: #7dd3fc; letter-spacing: 0.14em; }
+    .q-trans-prize { font-family: var(--font-pixel); font-size: 32px; color: #fde047; text-shadow: 0 0 28px rgba(253,224,71,0.55); }
+    .q-trans-sub { font-family: var(--font-mono); font-size: 12px; color: #e2e8f0; }
+    @keyframes transFade { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: scale(1); } }
+    .studio-stage.suspense-dim::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 4;
+      background: radial-gradient(circle at 50% 50%, transparent 35%, rgba(0,0,0,0.62) 100%);
+      animation: suspPulse 0.9s ease-in-out infinite alternate;
+    }
+    @keyframes suspPulse { from { opacity: 0.55; } to { opacity: 1; } }
   </style>
 </head>
 <body class="light-normal">
@@ -198,9 +219,16 @@
             <button class="btn btn-gold" id="btn-enter-hotseat" style="font-size:14px;padding:11px 22px">🔥 SIT IN THE HOT SEAT &amp; START SHOW ↑</button>
           </div>
 
-          <!-- Q10 10-Question Redemption Round Overlay -->
+          <!-- Q10 10-Question Super Sandook Redemption Round Overlay (90s Timer) -->
           <div id="redemption-overlay" class="redemption-overlay">
             <div class="red-card" id="red-card"></div>
+          </div>
+
+          <!-- Animated Between-Question Studio Transition Slate -->
+          <div id="q-trans-overlay" class="q-trans-overlay">
+            <div class="q-trans-num" id="q-trans-num">QUESTION 1 OF 16</div>
+            <div class="q-trans-prize" id="q-trans-prize">₹1,000</div>
+            <div class="q-trans-sub" id="q-trans-sub">GET READY ON THE HOT SEAT...</div>
           </div>
 
           <div class="studio-top-row">
@@ -362,7 +390,7 @@
     // Total = 20 + 20 + 17 + 10 = 67 unique progressively harder KBC questions!
 
     let gameQs = [], idx = 0, locked = false, doubleDipActive = false, used = {}, chosenThird = 'fifty', redemptionBonus = 0;
-    let timerId = null, timeLeft = 0, maxTime = 30, timerPaused = false, audInterval = null, phoneTimers = [];
+    let timerId = null, timeLeft = 0, maxTime = 30, timerPaused = false, audInterval = null, phoneTimers = [], sandookTimerId = null;
     let audVidRaf = null, friendVidRaf = null;
     const VID_IMGS = {};
     ['img/friend-call.jpg','img/friend-call-talk.jpg','img/audience-voting.jpg','img/audience-voting-press.jpg','img/audience-voting-crowd.jpg'].forEach(src => {
@@ -521,10 +549,50 @@
     let voiceOn = localStorage.getItem('kbc_voice') !== '0';
     const SEEN_KEY = 'kbc_seen_v2';
 
+    // Checkpoint-Scaled KBC Question Transition Sound Effect!
+    function sfxQuestionTransition(qIdx) {
+      try {
+        const scale = Arcade.getVolumeScale();
+        if (scale <= 0 || localStorage.getItem('ba_muted') === '1') return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ac = new AC();
+        const now = ac.currentTime;
+        const playTone = (freq, start, dur, type = 'triangle', vol = 0.14) => {
+          const o = ac.createOscillator(), g = ac.createGain();
+          o.type = type; o.frequency.setValueAtTime(freq, now + start);
+          g.gain.setValueAtTime(0.001, now + start);
+          g.gain.linearRampToValueAtTime(Math.max(0.004, vol * scale), now + start + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+          o.connect(g); g.connect(ac.destination);
+          o.start(now + start); o.stop(now + start + dur + 0.02);
+        };
+        if (qIdx < 5) {
+          [261.6, 329.6, 392.0, 523.3].forEach((f, i) => playTone(f, i * 0.11, 0.32, 'triangle', 0.12));
+        } else if (qIdx < 10) {
+          playTone(110.0, 0, 0.85, 'sine', 0.18);
+          [220.0, 261.6, 329.6, 440.0].forEach((f, i) => playTone(f, i * 0.14, 0.42, 'sawtooth', 0.07));
+        } else {
+          const seriousness = qIdx - 10; // 0 (Q11) -> 5 (Q16 ₹7Cr)
+          const base = Math.max(55, 92 - seriousness * 6.5);
+          playTone(base, 0, 1.35, 'sawtooth', 0.11 + seriousness * 0.012);
+          playTone(base * 1.5, 0.08, 1.25, 'sine', 0.16);
+          playTone(62, 0.15, 0.22, 'sine', 0.22);
+          playTone(54, 0.44, 0.28, 'sine', 0.22);
+          [base * 2, base * 2.38, base * 2.83, base * 3.0].forEach((f, i) => playTone(f, 0.22 + i * 0.19, 0.55, 'triangle', 0.11));
+        }
+        setTimeout(() => ac.close(), 1800);
+      } catch (_) {}
+    }
+
+    function sfxHeartbeat() {
+      Arcade.beep(68, 0.11, 'sine', 0.20);
+      setTimeout(() => Arcade.beep(55, 0.14, 'sine', 0.18), 170);
+    }
+
     // Studio Sound Effects
     function sfxSuspense() {
-      Arcade.beep(110, 0.28, 'sine', 0.14);
-      setTimeout(() => Arcade.beep(146, 0.25, 'triangle', 0.1), 160);
+      sfxQuestionTransition(idx);
     }
     function sfxLock() {
       Arcade.beep(220, 0.16, 'triangle', 0.13);
@@ -835,10 +903,39 @@
     function stopTimer() {
       if (timerId) { clearInterval(timerId); timerId = null; }
       if (audInterval) { clearInterval(audInterval); audInterval = null; }
+      if (sandookTimerId) { clearInterval(sandookTimerId); sandookTimerId = null; }
       phoneTimers.forEach(t => clearTimeout(t));
       phoneTimers = [];
       stopLifelineVideos();
+      document.getElementById('studio-stage')?.classList.remove('suspense-dim');
       timerPaused = false;
+    }
+
+    function transitionToQuestion() {
+      const ov = document.getElementById('q-trans-overlay');
+      const numEl = document.getElementById('q-trans-num');
+      const prEl = document.getElementById('q-trans-prize');
+      const subEl = document.getElementById('q-trans-sub');
+      if (!ov) { loadQ(); return; }
+      ov.classList.remove('tier-2', 'tier-3');
+      if (idx >= 10) ov.classList.add('tier-3');
+      else if (idx >= 5) ov.classList.add('tier-2');
+
+      numEl.textContent = `QUESTION ${idx + 1} OF 16`;
+      prEl.textContent = PRIZES[idx];
+      subEl.textContent = idx >= 14
+        ? '👑 CROREPATI JACKPOT · MAXIMUM SUSPENSE · NO TIMER'
+        : (idx >= 10
+          ? '🔥 PAST CHECKPOINT 2 (₹3,20,000) · HIGH STAKES · NO TIMER'
+          : (idx >= 5 ? '⚡ PAST CHECKPOINT 1 (₹10,000) · 60s TIMER' : '✨ WARM-UP TIER · 30s GHADIYAL TIMER'));
+
+      ov.classList.add('show');
+      sfxQuestionTransition(idx);
+      const transMs = idx >= 10 ? 1550 : (idx >= 5 ? 1150 : 900);
+      phoneTimers.push(setTimeout(() => {
+        ov.classList.remove('show');
+        loadQ(true);
+      }, transMs));
     }
 
     function setTimerPaused(paused) {
@@ -898,10 +995,10 @@
       return '₹0';
     }
 
-    function loadQ() {
+    function loadQ(skipTransSfx = false) {
       locked = false; doubleDipActive = false;
       setStudioMood('normal');
-      sfxSuspense();
+      if (!skipTransSfx) sfxSuspense();
       const item = gameQs[idx];
       const tierLabel = idx < 5 ? 'EASY' : (idx < 10 ? 'MEDIUM' : (idx < 14 ? 'HARD' : '🔥 CROREPATI JACKPOT'));
       document.getElementById('q-num').textContent = `QUESTION ${idx + 1} OF 16 · ${PRIZES[idx]} · ${tierLabel}`;
@@ -939,7 +1036,19 @@
       sfxLock();
       speakHost(`Computer ji... Option ${L[i]} ko lock kiya jaaye!`, 'lock');
 
-      setTimeout(() => {
+      // Progressive suspense wait time before revealing the right answer (longer & tenser from Q11 onwards!)
+      const revealMs = idx < 5 ? 850 : (idx < 10 ? 1350 : (1950 + (idx - 10) * 420));
+      if (idx >= 5) {
+        document.getElementById('studio-stage')?.classList.add('suspense-dim');
+        showBanner(idx >= 10 ? `🔒 LOCKED IN FOR ${PRIZES[idx]}... HOLDING BREATH...` : `🔒 OPTION ${L[i]} LOCKED...`);
+        const beats = idx >= 10 ? Math.min(4, 2 + Math.floor((idx - 10) / 2)) : 1;
+        for (let b = 0; b < beats; b++) {
+          phoneTimers.push(setTimeout(() => sfxHeartbeat(), 520 + b * 780));
+        }
+      }
+
+      phoneTimers.push(setTimeout(() => {
+        document.getElementById('studio-stage')?.classList.remove('suspense-dim');
         btn.classList.remove('locked');
         if (i === item.a) {
           stopTimer();
@@ -966,12 +1075,12 @@
           if (idx === 15) {
             endGame(`🎉 MAHA-CROREPATI!! You conquered all 16 questions and won ${PRIZES[15]}!!`, PRIZES[15]);
           } else if (idx === 9) {
-            speakHost(`Sahi jawab!! You reached ₹3,20,000! Get ready for the 10-Question Redemption Round! Score 8 out of 10 to keep ₹1,00,000 bonus cash OR revive a lifeline!`, 'jackpot');
+            speakHost(`Sahi jawab!! You reached ₹3,20,000! Get ready for the 90-second Super Sandook Redemption Round! Score 8 out of 10 to keep ₹1,00,000 bonus cash OR revive a lifeline!`, 'jackpot');
             setTimeout(() => startRedemptionRound(), 1800);
           } else {
             const praise = idx >= 14 ? `Adbhut!! Ek Crore!! The entire studio is on its feet! You win ${PRIZES[idx]}!` : `Sahi jawab!! Brilliant! You win ${PRIZES[idx]}!`;
             speakHost(praise, idx >= 14 ? 'jackpot' : 'win');
-            setTimeout(() => { idx++; loadQ(); }, idx >= 11 ? 2200 : 1500);
+            setTimeout(() => { idx++; transitionToQuestion(); }, idx >= 11 ? 2200 : 1450);
           }
         } else {
           if (doubleDipActive) {
@@ -990,7 +1099,7 @@
           Arcade.sfxLose();
           endGame(`Wrong answer! The correct answer was ${L[item.a]}: ${item.o[item.a]}. You walk home with Safe Haven: ${safePrize()}.`, safePrize());
         }
-      }, 650);
+      }, revealMs));
     }
 
     function showBanner(msg) {
@@ -1036,23 +1145,54 @@
       const overlay = document.getElementById('redemption-overlay');
       const card = document.getElementById('red-card');
       const rQs = pickRedemptionQuestions();
-      let rIdx = 0, rScore = 0, rBusy = false;
+      let rIdx = 0, rScore = 0, rBusy = false, sLeft = 90, rEnded = false;
       overlay.classList.add('show');
 
+      const updateSandookClock = () => {
+        const tmEl = document.getElementById('sandook-tm');
+        const fillEl = document.getElementById('sandook-fill');
+        if (tmEl) { tmEl.textContent = `⏱️ ${sLeft}s`; tmEl.style.color = sLeft <= 15 ? '#f87171' : '#fde047'; }
+        if (fillEl) { fillEl.style.width = `${Math.max(0, (sLeft / 90) * 100)}%`; fillEl.style.background = sLeft <= 15 ? '#ef4444' : 'linear-gradient(90deg, #38bdf8, #fde047)'; }
+      };
+
+      sandookTimerId = setInterval(() => {
+        if (rEnded) return;
+        sLeft--;
+        updateSandookClock();
+        if (sLeft <= 10 && sLeft > 0) Arcade.beep(120, 0.06, 'sine', 0.14);
+        if (sLeft <= 0) {
+          clearInterval(sandookTimerId); sandookTimerId = null;
+          rEnded = true;
+          renderRedResult(true);
+        }
+      }, 1000);
+
       const renderRedQ = () => {
-        if (rIdx >= 10) { renderRedResult(); return; }
+        if (rEnded) return;
+        if (rIdx >= 10) {
+          rEnded = true;
+          if (sandookTimerId) { clearInterval(sandookTimerId); sandookTimerId = null; }
+          renderRedResult(false);
+          return;
+        }
         rBusy = false;
         const rq = rQs[rIdx];
         const L = ['A','B','C','D'];
         card.innerHTML = `
-          <div style="font-family:var(--font-pixel);font-size:15px;color:#fde047;margin-bottom:4px">⚡ Q10 REDEMPTION ROUND</div>
-          <div class="mono" style="font-size:11.5px;color:#7dd3fc;margin-bottom:10px">QUESTION ${rIdx + 1} / 10 · SCORE: <strong style="color:#fde047">${rScore} / 10</strong> (Need 8+ to Win Reward!)</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+            <span style="font-family:var(--font-pixel);font-size:14px;color:#fde047">⚡ SUPER SANDOOK</span>
+            <span id="sandook-tm" class="mono" style="font-size:14px;font-weight:800;color:${sLeft<=15?'#f87171':'#fde047'}">⏱️ ${sLeft}s</span>
+          </div>
+          <div style="height:7px;border-radius:999px;background:#14223d;overflow:hidden;margin-bottom:8px">
+            <div id="sandook-fill" style="height:100%;width:${(sLeft/90)*100}%;background:${sLeft<=15?'#ef4444':'linear-gradient(90deg,#38bdf8,#fde047)'};transition:width 0.3s linear"></div>
+          </div>
+          <div class="mono" style="font-size:11.5px;color:#7dd3fc;margin-bottom:10px">QUESTION ${rIdx + 1} / 10 · SCORE: <strong style="color:#fde047">${rScore} / 10</strong> (Need 8+ in 90s!)</div>
           <div style="font-size:15px;font-weight:700;color:#fff;line-height:1.4;margin-bottom:6px">${rq.q}</div>
           <div class="red-opts">${rq.o.map((t, k) => `<button type="button" class="red-opt" data-k="${k}"><span style="color:#fde047">${L[k]}:</span> ${t}</button>`).join('')}</div>
         `;
         card.querySelectorAll('.red-opt').forEach(btn => {
           btn.addEventListener('click', () => {
-            if (rBusy) return;
+            if (rBusy || rEnded) return;
             rBusy = true;
             const k = Number(btn.dataset.k);
             card.querySelectorAll('.red-opt').forEach(b => b.disabled = true);
@@ -1065,19 +1205,20 @@
               card.querySelector(`.red-opt[data-k="${rq.a}"]`)?.classList.add('ok');
               Arcade.beep(220, 0.12, 'sawtooth');
             }
-            setTimeout(() => { rIdx++; renderRedQ(); }, 620);
+            setTimeout(() => { if (!rEnded) { rIdx++; renderRedQ(); } }, 540);
           });
         });
       };
 
       const finishRedemption = (bannerMsg) => {
+        if (sandookTimerId) { clearInterval(sandookTimerId); sandookTimerId = null; }
         overlay.classList.remove('show');
         idx++;
-        loadQ();
-        if (bannerMsg) showBanner(bannerMsg);
+        transitionToQuestion();
+        if (bannerMsg) setTimeout(() => showBanner(bannerMsg), 1600);
       };
 
-      const renderRedResult = () => {
+      const renderRedResult = (timedOut = false) => {
         if (rScore >= 8) {
           sfxCroreFanfare();
           const usedList = [];
@@ -1086,10 +1227,10 @@
           if (used.aud) usedList.push({ key: 'aud', id: 'll-aud', label: '📊 Audience Poll' });
           if (used.phone) usedList.push({ key: 'phone', id: 'll-phone', label: '📞 Phone-a-Friend' });
 
-          speakHost(`Incredible!! You scored ${rScore} out of 10 in the Redemption Round! Choose whether to keep ₹1,00,000 bonus cash or revive a used lifeline!`, 'jackpot');
+          speakHost(`Incredible!! You scored ${rScore} out of 10 in the Super Sandook! Choose whether to keep ₹1,00,000 bonus cash or revive a used lifeline!`, 'jackpot');
           card.innerHTML = `
-            <div style="font-family:var(--font-pixel);font-size:16px;color:#4ade80;margin-bottom:6px">🏆 REDEMPTION WON! (${rScore}/10)</div>
-            <div class="mono" style="font-size:12px;color:#e2e8f0;margin-bottom:14px">Choose your reward before entering Question 11 (₹6,40,000):</div>
+            <div style="font-family:var(--font-pixel);font-size:16px;color:#4ade80;margin-bottom:6px">🏆 SUPER SANDOOK WON! (${rScore}/10)</div>
+            <div class="mono" style="font-size:12px;color:#e2e8f0;margin-bottom:14px">${timedOut ? '⏱️ 90s Time Up — ' : ''}Choose your reward before entering Question 11 (₹6,40,000):</div>
             <div style="display:flex;flex-direction:column;gap:8px;align-items:center">
               <button type="button" class="btn btn-gold" id="red-keep-cash" style="width:100%;max-width:340px">💰 Keep ₹1,00,000 Bonus Cash</button>
               ${usedList.length
@@ -1100,7 +1241,7 @@
           card.querySelector('#red-keep-cash').addEventListener('click', () => {
             redemptionBonus += 100000;
             Arcade.sfxWin();
-            finishRedemption('💰 Redemption Bonus! You banked +₹1,00,000 extra cash!');
+            finishRedemption('💰 Super Sandook Bonus! You banked +₹1,00,000 extra cash!');
           });
           card.querySelectorAll('.red-revive').forEach(b => {
             b.addEventListener('click', () => {
@@ -1108,13 +1249,13 @@
               const llEl = document.getElementById(b.dataset.id);
               if (llEl) llEl.disabled = false;
               Arcade.sfxWin();
-              finishRedemption(`✨ Redemption Reward! ${b.textContent.replace('✨ Bring Back ', '')} has been revived!`);
+              finishRedemption(`✨ Super Sandook Reward! ${b.textContent.replace('✨ Bring Back ', '')} has been revived!`);
             });
           });
         } else {
-          speakHost(`You scored ${rScore} out of 10 — needed 8 for the Redemption reward! Let's move on to Question 11!`, 'lifeline');
+          speakHost(`${timedOut ? 'Time is up! ' : ''}You scored ${rScore} out of 10 in Super Sandook — needed 8 for the reward! Let's move on to Question 11!`, 'lifeline');
           card.innerHTML = `
-            <div style="font-family:var(--font-pixel);font-size:16px;color:#f87171;margin-bottom:6px">REDEMPTION COMPLETE (${rScore}/10)</div>
+            <div style="font-family:var(--font-pixel);font-size:16px;color:#f87171;margin-bottom:6px">${timedOut ? '⏱️ 90s TIME UP!' : 'SUPER SANDOOK COMPLETE'} (${rScore}/10)</div>
             <div class="mono" style="font-size:12px;color:#cbd5e1;margin-bottom:14px">You needed at least 8/10 to unlock the bonus cash or lifeline revival. Your ₹3,20,000 Safe Haven is still locked in!</div>
             <button type="button" class="btn btn-gold" id="red-cont">▶ Continue to Question 11</button>
           `;
@@ -1396,7 +1537,7 @@
       document.getElementById('start-curtain').style.display = 'none';
       applyThirdLifeline();
       refreshVoices();
-      loadQ();
+      transitionToQuestion();
     });
   </script>
 </body>
