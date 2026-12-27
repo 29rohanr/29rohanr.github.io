@@ -67,6 +67,7 @@ window.Arcade = (() => {
 
   const LB_API = 'https://brillion-scores.brillion.workers.dev';
   const LOWER_GAMES = new Set(['minesweeper', 'minigolf', 'reaction']);
+  const NO_LB_GAMES = new Set(['stop-clock']);
 
   function getUid() {
     let uid = localStorage.getItem('ba_uid');
@@ -196,7 +197,7 @@ window.Arcade = (() => {
   }
 
   function mountLeaderboard() {
-    if (lbEl || document.getElementById('ba-lb-panel')) return;
+    if (NO_LB_GAMES.has(currentGameId) || lbEl || document.getElementById('ba-lb-panel')) return;
     const host = document.querySelector('.wrap') || document.body;
     const panel = document.createElement('section');
     panel.id = 'ba-lb-panel';
@@ -267,7 +268,7 @@ window.Arcade = (() => {
       <a href="../" class="back-btn">← Arcade</a>
       <div class="bar-title">${title}</div>
       <div class="bar-right">
-        <button id="ba-lb-jump" class="mute-btn" title="Global Leaderboard">🏆</button>
+        ${NO_LB_GAMES.has(currentGameId) ? '' : '<button id="ba-lb-jump" class="mute-btn" title="Global Leaderboard">🏆</button>'}
         <button id="ba-settings-toggle" class="mute-btn" title="Customize Volume & Colors">⚙️ Settings</button>
         <button id="ba-mute" class="mute-btn" title="Toggle Sound">${muted ? '🔇' : '🔊'}</button>
       </div>
@@ -328,14 +329,17 @@ window.Arcade = (() => {
       beep(540, 0.04);
     });
 
-    bar.querySelector('#ba-lb-jump').addEventListener('click', () => {
-      if (!lbEl) mountLeaderboard();
-      if (lbEl) {
-        lbEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        lbEl.querySelector('#ba-lb-name')?.focus();
-      }
-      beep(620, 0.04);
-    });
+    const lbJump = bar.querySelector('#ba-lb-jump');
+    if (lbJump) {
+      lbJump.addEventListener('click', () => {
+        if (!lbEl) mountLeaderboard();
+        if (lbEl) {
+          lbEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          lbEl.querySelector('#ba-lb-name')?.focus();
+        }
+        beep(620, 0.04);
+      });
+    }
 
     // Mount the live Global Leaderboard panel automatically on every game page
     if (document.readyState === 'loading') {

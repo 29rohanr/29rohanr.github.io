@@ -904,6 +904,54 @@ window.MINI_ENGINES_PUZZLE = (() => {
       { name: '🎯 PulsePro',    spread: 0.140 }
     ];
 
+    // Authentic Slanted Neon-Green 7-Segment LED Display (MM:SS:CS)
+    const SEG_MAP = {
+      '0':[1,1,1,1,1,1,0], '1':[0,1,1,0,0,0,0], '2':[1,1,0,1,1,0,1], '3':[1,1,1,1,0,0,1],
+      '4':[0,1,1,0,0,1,1], '5':[1,0,1,1,0,1,1], '6':[1,0,1,1,1,1,1], '7':[1,1,1,0,0,0,0],
+      '8':[1,1,1,1,1,1,1], '9':[1,1,1,1,0,1,1], '-':[0,0,0,0,0,0,1], ' ':[0,0,0,0,0,0,0]
+    };
+    function fmtLed(sec) {
+      const totCs = Math.max(0, Math.round(sec * 100));
+      const mm = Math.floor(totCs / 6000);
+      const ss = Math.floor((totCs % 6000) / 100);
+      const cs = totCs % 100;
+      return `${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}:${String(cs).padStart(2,'0')}`;
+    }
+    function buildLedSvg(str, isBlind) {
+      const lit = isBlind ? '#16a34a' : '#2bff88';
+      const off = '#0d1f16';
+      const glow = isBlind ? 'url(#ledGlowDim)' : 'url(#ledGlow)';
+      let x = 18, body = '';
+      for (const ch of str) {
+        if (ch === ':') {
+          const cCol = isBlind ? '#2bff88' : '#e2ffe8';
+          body += `<circle cx="${x + 7}" cy="34" r="3.6" fill="${cCol}" filter="${glow}" /><circle cx="${x + 7}" cy="60" r="3.6" fill="${cCol}" filter="${glow}" />`;
+          x += 18; continue;
+        }
+        const s = SEG_MAP[ch] || SEG_MAP[' '];
+        const segs = [
+          [x+5, 10, 26, 6],   // top
+          [x+31, 15, 6, 26],  // top-right
+          [x+31, 47, 6, 26],  // bot-right
+          [x+5, 73, 26, 6],   // bottom
+          [x, 47, 6, 26],     // bot-left
+          [x, 15, 6, 26],     // top-left
+          [x+5, 41, 26, 6]    // middle
+        ];
+        segs.forEach(([sx, sy, sw, sh], k) => {
+          body += `<rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" rx="3" fill="${s[k] ? lit : off}" ${s[k] ? `filter="${glow}"` : ''} />`;
+        });
+        x += 44;
+      }
+      return `<svg viewBox="0 0 330 92" style="width:100%;max-width:360px;display:block;margin:8px auto;background:#050a08;border:3px solid #2a3330;border-radius:10px;box-shadow:inset 0 0 22px rgba(0,0,0,0.9),0 6px 20px rgba(0,0,0,0.5)">
+        <defs>
+          <filter id="ledGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <filter id="ledGlowDim" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <g transform="skewX(-8) translate(10,0)">${body}</g>
+      </svg>`;
+    }
+
     const startOrStop = () => {
       if (!running) {
         const inp = document.getElementById('sc-target');
@@ -912,7 +960,7 @@ window.MINI_ENGINES_PUZZLE = (() => {
         running = true;
         t0 = performance.now();
         lastMatch = null;
-        Arcade.beep(620, 0.06);
+        Arcade.beep(660, 0.06);
         render();
       } else {
         running = false;
@@ -921,7 +969,6 @@ window.MINI_ENGINES_PUZZLE = (() => {
         const relErr = err / Math.max(1, target);
         const pts = Math.max(0, Math.round(1000 * Math.max(0, 1 - relErr * 2.5)));
 
-        // Generate 5 competing bots scaled realistically to the chosen target time
         const entries = [{ name: '⭐ YOU', time: el, err, isMe: true }];
         BOTS.forEach(b => {
           const offset = (Math.random() * 2 - 1) * target * b.spread;
@@ -934,8 +981,7 @@ window.MINI_ENGINES_PUZZLE = (() => {
 
         lastMatch = { el, err, pts, place, entries };
         api.setScore(`SCORE: ${pts} · WINS: ${wins}`);
-        api.setInfo(`TARGET: ${target.toFixed(2)}s · #${place}/6`);
-        api.save(pts, `${pts} pts (±${err.toFixed(2)}s on ${target}s)`);
+        api.setInfo(`TARGET: ${fmtLed(target)} · #${place}/6`);
         render();
       }
     };
@@ -946,20 +992,22 @@ window.MINI_ENGINES_PUZZLE = (() => {
     });
 
     const render = () => {
-      api.setHint('Type any target seconds (1–120s), hit START (or Space) — clock runs 100% BLIND! Stop closest to beat all 5 bots!');
+      api.setHint('Type any target seconds, press the big green buzzer button (or Space) to start the BLIND clock, and press again to stop!');
       const presets = [3, 5, 10, 15, 30];
+      const ledStr = running ? '--:--:--' : (lastMatch ? fmtLed(lastMatch.el) : '00:00:00');
+
       let resultsHtml = '';
       if (lastMatch) {
         const medal = lastMatch.place === 1 ? '🥇 1ST PLACE!' : (lastMatch.place === 2 ? '🥈 2ND PLACE!' : (lastMatch.place === 3 ? '🥉 3RD PLACE!' : `#${lastMatch.place} OF 6`));
         resultsHtml = `
           <div style="margin-top:14px;text-align:left;background:#071021;border:1.5px solid #264268;border-radius:10px;padding:10px 12px">
-            <div class="mono" style="font-size:12px;font-weight:800;color:#fde047;text-align:center;margin-bottom:8px">
-              ${medal} · YOU STOPPED AT ${lastMatch.el.toFixed(2)}s (OFF BY ±${lastMatch.err.toFixed(2)}s · +${lastMatch.pts} PTS)
+            <div class="mono" style="font-size:12px;font-weight:800;color:#2bff88;text-align:center;margin-bottom:8px">
+              ${medal} · STOPPED AT ${fmtLed(lastMatch.el)} (OFF BY ±${lastMatch.err.toFixed(2)}s · TARGET ${target.toFixed(2)}s)
             </div>
             ${lastMatch.entries.map((e, idx) => `
-              <div class="mono" style="display:flex;justify-content:space-between;padding:4px 8px;border-radius:6px;font-size:11.5px;${e.isMe ? 'background:rgba(253,224,71,0.14);color:#fde047;font-weight:800;' : 'color:#cbd5e1;'}">
+              <div class="mono" style="display:flex;justify-content:space-between;padding:4px 8px;border-radius:6px;font-size:11.5px;${e.isMe ? 'background:rgba(43,255,136,0.14);color:#2bff88;font-weight:800;' : 'color:#cbd5e1;'}">
                 <span>${idx===0?'🥇':idx===1?'🥈':idx===2?'🥉':'#'+(idx+1)} ${e.name}</span>
-                <span>${e.time.toFixed(2)}s (±${e.err.toFixed(2)}s)</span>
+                <span>${fmtLed(e.time)} (±${e.err.toFixed(2)}s)</span>
               </div>
             `).join('')}
           </div>
@@ -967,21 +1015,51 @@ window.MINI_ENGINES_PUZZLE = (() => {
       }
 
       api.stage.innerHTML = `<div class="mini-card">
-        <div class="mini-sub">CHOOSE YOUR TARGET TIME (SECONDS):</div>
+        <div class="mini-sub">TARGET TIME (SECONDS):</div>
         <div style="display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px 0 10px">
-          <input type="number" id="sc-target" class="mini-input" min="1" max="120" step="0.5" value="${target}" style="width:92px;padding:7px 10px;font-size:14px" ${running ? 'disabled' : ''} />
-          ${presets.map(p => `<button type="button" class="mini-btn sc-pre" data-p="${p}" style="padding:6px 10px;font-size:11.5px;${target===p?'border-color:#fde047;color:#fde047;':''}" ${running ? 'disabled' : ''}>${p}s</button>`).join('')}
+          <input type="number" id="sc-target" class="mini-input" min="1" max="120" step="0.5" value="${target}" style="width:90px;padding:7px 10px;font-size:14px" ${running ? 'disabled' : ''} />
+          ${presets.map(p => `<button type="button" class="mini-btn sc-pre" data-p="${p}" style="padding:6px 10px;font-size:11.5px;${target===p?'border-color:#2bff88;color:#2bff88;':''}" ${running ? 'disabled' : ''}>${p}s</button>`).join('')}
         </div>
-        <div class="mini-big" id="sc-t" style="font-size:38px;margin:10px 0;color:${running ? '#f45b84' : '#fde047'}">
-          ${running ? '🙈 BLIND · RUNNING...' : (lastMatch ? `${lastMatch.el.toFixed(2)}s` : `${target.toFixed(2)}s`)}
+
+        ${buildLedSvg(ledStr, running)}
+        <div class="mono" style="font-size:11px;color:${running ? '#2bff88' : '#94a3b8'};margin-bottom:14px">
+          ${running ? '● BLIND TIMER RUNNING — PRESS THE GREEN BUTTON TO STOP!' : `READY FOR ${target.toFixed(2)}s CHALLENGE`}
         </div>
-        <button class="btn ${running ? 'btn-primary' : 'btn-gold'}" id="sc-b" style="padding:14px 28px;font-size:14px">
-          ${running ? '⏹️ STOP NOW! (SPACE)' : `▶ START BLIND ${target}s TIMER`}
-        </button>
+
+        <!-- 3D Glowing Emerald-Green Arcade Dome Buzzer Button -->
+        <div style="display:flex;justify-content:center;padding:8px 0 10px">
+          <button type="button" id="sc-b" aria-label="${running ? 'Stop Timer' : 'Start Timer'}" style="
+            position:relative; width:156px; height:84px; border:none; background:none; cursor:pointer; padding:0; outline:none;
+          ">
+            <span style="
+              position:absolute; inset:20px 2px 0 2px; border-radius:50%;
+              background:linear-gradient(180deg, #1b2421 0%, #090e0c 100%);
+              border:2px solid #2b3833;
+              box-shadow:0 10px 22px rgba(0,0,0,0.7), inset 0 -4px 8px rgba(0,0,0,0.8);
+              display:block;
+            "></span>
+            <span id="sc-dome" style="
+              position:absolute; left:10px; right:10px; top:${running ? '10px' : '4px'}; height:58px; border-radius:50%;
+              background:radial-gradient(ellipse at 48% 36%, #a7ffcb 0%, #2bff88 42%, #0fb85c 82%, #086e36 100%);
+              border:2px solid #5cff9d;
+              box-shadow:0 0 ${running ? '34px' : '22px'} rgba(43,255,136,0.75), 0 ${running ? '4px' : '10px'} 0 #0a4d28, inset 0 4px 10px rgba(255,255,255,0.55);
+              display:flex; align-items:center; justify-content:center;
+              font-family:var(--font-mono); font-size:12px; font-weight:900; color:#042412; letter-spacing:0.08em;
+              transition:top 0.08s ease, box-shadow 0.08s ease;
+            ">${running ? 'STOP' : 'START'}</span>
+          </button>
+        </div>
+
         ${resultsHtml}
       </div>`;
 
-      document.getElementById('sc-b').onclick = startOrStop;
+      const domeBtn = document.getElementById('sc-b');
+      domeBtn.onpointerdown = () => {
+        const d = document.getElementById('sc-dome');
+        if (d) d.style.top = '12px';
+      };
+      domeBtn.onclick = startOrStop;
+
       const inp = document.getElementById('sc-target');
       if (inp) {
         inp.addEventListener('keydown', e => e.stopPropagation());
