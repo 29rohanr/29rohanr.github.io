@@ -895,26 +895,108 @@ window.MINI_ENGINES_PUZZLE = (() => {
   };
 
   E.stopclock = (api) => {
-    let running = false, t0 = 0, res = null;
-    const render = (disp = '0.00s') => {
-      api.stage.innerHTML = `<div class="mini-card"><div class="mini-sub">STOP THE CLOCK AS CLOSE TO 5.00s AS POSSIBLE!</div><div class="mini-big" id="sc-t" style="font-size:48px;margin:14px 0">${disp}</div><button class="btn btn-gold" id="sc-b" style="padding:14px 28px">${running ? '⏹️ STOP NOW!' : '▶ START CLOCK'}</button></div>`;
-      document.getElementById('sc-b').onclick = () => {
-        if (!running) { running = true; t0 = performance.now(); res = null; render('0.00s'); }
-        else {
-          running = false; const el = (performance.now() - t0) / 1000;
-          const err = Math.abs(5 - el); const pts = Math.max(0, Math.round(1000 - err * 400));
-          res = `${el.toFixed(2)}s (Off by ${err.toFixed(2)}s → ${pts} pts)`;
-          api.setScore(`SCORE: ${pts}`); Arcade.sfxWin(); api.save(pts, `${el.toFixed(2)}s`);
-          render(res);
-        }
-      };
+    let target = 5.0, running = false, t0 = 0, wins = 0, lastMatch = null;
+    const BOTS = [
+      { name: '🤖 ChronoBot',   spread: 0.035 },
+      { name: '⚡ TimeNinja',   spread: 0.055 },
+      { name: '🧙 ClockWizard', spread: 0.080 },
+      { name: '🏎️ TurboTick',   spread: 0.110 },
+      { name: '🎯 PulsePro',    spread: 0.140 }
+    ];
+
+    const startOrStop = () => {
+      if (!running) {
+        const inp = document.getElementById('sc-target');
+        const val = parseFloat(inp ? inp.value : target);
+        target = Number.isFinite(val) ? Math.max(1, Math.min(120, Math.round(val * 100) / 100)) : 5.0;
+        running = true;
+        t0 = performance.now();
+        lastMatch = null;
+        Arcade.beep(620, 0.06);
+        render();
+      } else {
+        running = false;
+        const el = (performance.now() - t0) / 1000;
+        const err = Math.abs(target - el);
+        const relErr = err / Math.max(1, target);
+        const pts = Math.max(0, Math.round(1000 * Math.max(0, 1 - relErr * 2.5)));
+
+        // Generate 5 competing bots scaled realistically to the chosen target time
+        const entries = [{ name: '⭐ YOU', time: el, err, isMe: true }];
+        BOTS.forEach(b => {
+          const offset = (Math.random() * 2 - 1) * target * b.spread;
+          const bt = Math.max(0.1, target + offset);
+          entries.push({ name: b.name, time: bt, err: Math.abs(target - bt), isMe: false });
+        });
+        entries.sort((a, b) => a.err - b.err);
+        const place = entries.findIndex(e => e.isMe) + 1;
+        if (place === 1) { wins++; Arcade.sfxWin(); } else { Arcade.beep(440, 0.08); }
+
+        lastMatch = { el, err, pts, place, entries };
+        api.setScore(`SCORE: ${pts} · WINS: ${wins}`);
+        api.setInfo(`TARGET: ${target.toFixed(2)}s · #${place}/6`);
+        api.save(pts, `${pts} pts (±${err.toFixed(2)}s on ${target}s)`);
+        render();
+      }
     };
-    api.raf(() => {
-      if (!running) return;
-      const el = (performance.now() - t0) / 1000;
-      const elDom = document.getElementById('sc-t');
-      if (elDom) elDom.textContent = el < 2.0 ? el.toFixed(2) + 's' : '?.??s (HIDDEN!)';
+
+    api.addKey(e => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      if (!e.repeat && e.code === 'Space') { e.preventDefault(); startOrStop(); }
     });
+
+    const render = () => {
+      api.setHint('Type any target seconds (1–120s), hit START (or Space) — clock runs 100% BLIND! Stop closest to beat all 5 bots!');
+      const presets = [3, 5, 10, 15, 30];
+      let resultsHtml = '';
+      if (lastMatch) {
+        const medal = lastMatch.place === 1 ? '🥇 1ST PLACE!' : (lastMatch.place === 2 ? '🥈 2ND PLACE!' : (lastMatch.place === 3 ? '🥉 3RD PLACE!' : `#${lastMatch.place} OF 6`));
+        resultsHtml = `
+          <div style="margin-top:14px;text-align:left;background:#071021;border:1.5px solid #264268;border-radius:10px;padding:10px 12px">
+            <div class="mono" style="font-size:12px;font-weight:800;color:#fde047;text-align:center;margin-bottom:8px">
+              ${medal} · YOU STOPPED AT ${lastMatch.el.toFixed(2)}s (OFF BY ±${lastMatch.err.toFixed(2)}s · +${lastMatch.pts} PTS)
+            </div>
+            ${lastMatch.entries.map((e, idx) => `
+              <div class="mono" style="display:flex;justify-content:space-between;padding:4px 8px;border-radius:6px;font-size:11.5px;${e.isMe ? 'background:rgba(253,224,71,0.14);color:#fde047;font-weight:800;' : 'color:#cbd5e1;'}">
+                <span>${idx===0?'🥇':idx===1?'🥈':idx===2?'🥉':'#'+(idx+1)} ${e.name}</span>
+                <span>${e.time.toFixed(2)}s (±${e.err.toFixed(2)}s)</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      api.stage.innerHTML = `<div class="mini-card">
+        <div class="mini-sub">CHOOSE YOUR TARGET TIME (SECONDS):</div>
+        <div style="display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px 0 10px">
+          <input type="number" id="sc-target" class="mini-input" min="1" max="120" step="0.5" value="${target}" style="width:92px;padding:7px 10px;font-size:14px" ${running ? 'disabled' : ''} />
+          ${presets.map(p => `<button type="button" class="mini-btn sc-pre" data-p="${p}" style="padding:6px 10px;font-size:11.5px;${target===p?'border-color:#fde047;color:#fde047;':''}" ${running ? 'disabled' : ''}>${p}s</button>`).join('')}
+        </div>
+        <div class="mini-big" id="sc-t" style="font-size:38px;margin:10px 0;color:${running ? '#f45b84' : '#fde047'}">
+          ${running ? '🙈 BLIND · RUNNING...' : (lastMatch ? `${lastMatch.el.toFixed(2)}s` : `${target.toFixed(2)}s`)}
+        </div>
+        <button class="btn ${running ? 'btn-primary' : 'btn-gold'}" id="sc-b" style="padding:14px 28px;font-size:14px">
+          ${running ? '⏹️ STOP NOW! (SPACE)' : `▶ START BLIND ${target}s TIMER`}
+        </button>
+        ${resultsHtml}
+      </div>`;
+
+      document.getElementById('sc-b').onclick = startOrStop;
+      const inp = document.getElementById('sc-target');
+      if (inp) {
+        inp.addEventListener('keydown', e => e.stopPropagation());
+        inp.addEventListener('change', () => {
+          const v = parseFloat(inp.value);
+          if (Number.isFinite(v)) { target = Math.max(1, Math.min(120, Math.round(v * 100) / 100)); render(); }
+        });
+      }
+      api.stage.querySelectorAll('.sc-pre').forEach(b => b.onclick = () => {
+        if (running) return;
+        target = Number(b.dataset.p);
+        Arcade.beep(580, 0.04);
+        render();
+      });
+    };
     render();
   };
 

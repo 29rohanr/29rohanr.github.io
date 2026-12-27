@@ -102,7 +102,7 @@ window.MINI_GAMES = [
   { id:'bug-squash', title:'Code Bug Squasher', cat:'classic', emoji:'🐞', accent:'#ef4444', tag:'30s SQUASH', desc:'Squash annoying bugs across the 3×3 grid before they escape!', engine:'whack', cfg:{ good:'🐞', bonus:'⭐', bad:'💾' } },
   { id:'lockpick-vault', title:'Vault Lockpicker', cat:'classic', emoji:'🔓', accent:'#fde047', tag:'PRECISION', desc:'Press Space/Click right inside the glowing green arc!', engine:'lockpick', cfg:{} },
   { id:'schulte-25', title:'Find 1 to 25 Sprint', cat:'classic', emoji:'🔢', accent:'#22c55e', tag:'EYE SPEED', desc:'Click numbers 1 through 25 in order as fast as possible!', engine:'schulte', cfg:{} },
-  { id:'stop-clock', title:'Stop at 5.00s Blind', cat:'classic', emoji:'⏱️', accent:'#f45b84', tag:'TIME SENSE', desc:'The clock hides after 2s — stop it as close to 5.00s as you can!', engine:'stopclock', cfg:{} },
+  { id:'stop-clock', title:'Blind Timer Arena', cat:'classic', emoji:'⏱️', accent:'#f45b84', tag:'BLIND VS BOTS', desc:'Type any target time, run a 100% blind clock & compete against 5 rival bots and the global leaderboard!', engine:'stopclock', cfg:{} },
   { id:'color-tap', title:'Color Reflex Tap', cat:'classic', emoji:'🟢', accent:'#4ade80', tag:'30s REFLEX', desc:'Tap only the matching target color tile as the grid flashes!', engine:'colortap', cfg:{} },
   { id:'arrow-dash', title:'Arrow Reflex Blitz', cat:'classic', emoji:'⬆️', accent:'#38bdf8', tag:'30s ARROWS', desc:'Press the exact arrow key shown on screen at blazing speed!', engine:'arrowblitz', cfg:{} },
   { id:'higher-num', title:'Bigger Number Fast', cat:'classic', emoji:'⚖️', accent:'#c084fc', tag:'30s QUICK', desc:'Pick which side has the larger expression in split seconds!', engine:'bignum', cfg:{} },
