@@ -671,11 +671,7 @@
       requestAnimationFrame(loop);
     }
 
-    function restart() {
-      if (state === 'win') { lvlIdx = 0; score = 0; coins = 0; }
-      lives = 3;
-      buildLevel(lvlIdx);
-    }
+    function restart() { lvlIdx = 0; score = 0; coins = 0; lives = 3; buildLevel(0); }
     window.addEventListener('keydown', e => {
       startMusic();
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
