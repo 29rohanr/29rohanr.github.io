@@ -3,6 +3,28 @@ window.MINI_ENGINES_PUZZLE = (() => {
   const E = {};
   const shuf = (a) => a.slice().sort(() => Math.random() - 0.5);
 
+  // Track seen items per game in sessionStorage so clicking Restart ALWAYS gives fresh, non-repeating questions/words!
+  function drawFresh(key, items, count) {
+    const sk = 'ba_seen_' + key;
+    let seen = [];
+    try { seen = JSON.parse(sessionStorage.getItem(sk) || '[]'); } catch (_) {}
+    let pool = items.map((_, i) => i).filter(i => !seen.includes(i));
+    pool = shuf(pool);
+    const chosen = [];
+    while (chosen.length < count && pool.length) {
+      const idx = pool.pop(); chosen.push(idx); seen.push(idx);
+    }
+    if (chosen.length < count) {
+      seen = [];
+      const rest = shuf(items.map((_, i) => i).filter(i => !chosen.includes(i)));
+      while (chosen.length < count && rest.length) {
+        const idx = rest.pop(); chosen.push(idx); seen.push(idx);
+      }
+    }
+    try { sessionStorage.setItem(sk, JSON.stringify(seen)); } catch (_) {}
+    return chosen.map(i => items[i]);
+  }
+
   // ==================== TRIVIA & WORD ENGINES ====================
   const QUIZ_BANKS = {
     space: [
@@ -152,24 +174,32 @@ window.MINI_ENGINES_PUZZLE = (() => {
   };
 
   E.quiz = (api, cfg) => {
-    const qs = shuf(QUIZ_BANKS[cfg.topic] || QUIZ_BANKS.space);
-    let i = 0, score = 0, busy = false;
+    const bank = QUIZ_BANKS[cfg.topic] || QUIZ_BANKS.space;
+    const qs = drawFresh('quiz_' + (cfg.topic || 'space'), bank, Math.min(8, bank.length));
+    let i = 0, score = 0, left = cfg.secs || 60, busy = false, over = false;
+    api.setInterval(() => {
+      if (over) return; left--; api.setInfo(`⏱️ ${left}s · Q ${Math.min(i + 1, qs.length)}/${qs.length}`);
+      if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' pts'); api.stage.innerHTML = `<div class="mini-card"><div class="mini-big">⏱️ ${score} PTS</div><div class="mini-q">Time's up! Click Restart for fresh questions!</div></div>`; }
+    }, 1000);
     const render = () => {
+      if (over) return;
       if (i >= qs.length) {
-        api.save(score, `${score} / ${qs.length * 100} pts`);
-        api.stage.innerHTML = `<div class="mini-card"><div class="mini-big">🏆 ${score} PTS</div><div class="mini-q">You completed all ${qs.length} questions!</div></div>`;
+        over = true;
+        api.save(score, `${score} pts (${left}s left)`);
+        api.stage.innerHTML = `<div class="mini-card"><div class="mini-big">🏆 ${score} PTS</div><div class="mini-q">Completed with ${left}s left! Click Restart for new questions!</div></div>`;
         return;
       }
       busy = false;
       const [q, opts, ans] = qs[i];
-      api.setScore(`SCORE: ${score}`); api.setInfo(`Q ${i + 1} / ${qs.length}`);
-      api.stage.innerHTML = `<div class="mini-card"><div class="mini-sub">QUESTION ${i + 1} OF ${qs.length}</div><div class="mini-q">${q}</div><div class="mini-opts">${opts.map((o, k) => `<button class="mini-btn" data-k="${k}">${o}</button>`).join('')}</div></div>`;
+      const tagged = shuf(opts.map((t, k) => ({ t, ok: k === ans })));
+      api.setScore(`SCORE: ${score}`); api.setInfo(`⏱️ ${left}s · Q ${i + 1}/${qs.length}`);
+      api.stage.innerHTML = `<div class="mini-card"><div class="mini-sub">QUESTION ${i + 1} OF ${qs.length}</div><div class="mini-q">${q}</div><div class="mini-opts">${tagged.map((o, k) => `<button class="mini-btn" data-k="${k}">${o.t}</button>`).join('')}</div></div>`;
       api.stage.querySelectorAll('.mini-btn').forEach(b => b.onclick = () => {
-        if (busy) return; busy = true;
+        if (busy || over) return; busy = true;
         const k = Number(b.dataset.k);
-        if (k === ans) { score += 100; b.classList.add('ok'); Arcade.sfxWin(); }
-        else { b.classList.add('bad'); api.stage.querySelector(`[data-k="${ans}"]`)?.classList.add('ok'); Arcade.sfxLose(); }
-        api.setTimeout(() => { i++; render(); }, 750);
+        if (tagged[k].ok) { score += 100; b.classList.add('ok'); Arcade.sfxWin(); }
+        else { b.classList.add('bad'); const ci = tagged.findIndex(x => x.ok); api.stage.querySelector(`[data-k="${ci}"]`)?.classList.add('ok'); Arcade.sfxLose(); }
+        api.setTimeout(() => { i++; render(); }, 650);
       });
     };
     render();
@@ -220,16 +250,23 @@ window.MINI_ENGINES_PUZZLE = (() => {
 
   E.emoji_quiz = (api, cfg) => {
     const DATA = cfg.mode === 'countries'
-      ? [['🗼🥐🍷','France'],['🍕🍝🏛️','Italy'],['🍣🗻🌸','Japan'],['🗽🍔🦅','USA'],['🕌🍛🏏','India'],['⚽🌴🎭','Brazil'],['🦘🐨🏄','Australia'],['🍁🏒🥞','Canada'],['🌮🌵🎉','Mexico'],['🐪🔺🏺','Egypt']]
-      : [['🦁👑🌅','The Lion King'],['🚢🧊💔','Titanic'],['🕷️🧑🕸️','Spider-Man'],['🧙‍♂️💍🌋','Lord of the Rings'],['🦖🏝️🚙','Jurassic Park'],['❄️👸☃️','Frozen'],['🚀🌌⚔️','Star Wars'],['🤡🎈🌧️','It'],['👻🚫🔫','Ghostbusters'],['🦈🏖️🏊','Jaws']];
-    const qs = shuf(DATA); let i = 0, score = 0;
+      ? [['🗼🥐🍷','France'],['🍕🍝🏛️','Italy'],['🍣🗻🌸','Japan'],['🗽🍔🦅','USA'],['🕌🍛🏏','India'],['⚽🌴🎭','Brazil'],['🦘🐨🏄','Australia'],['🍁🏒🥞','Canada'],['🌮🌵🎉','Mexico'],['🐪🔺🏺','Egypt'],['🕰️🍫🏔️','Switzerland'],['🎭🫒🏛️','Greece']]
+      : [['🦁👑🌅','The Lion King'],['🚢🧊💔','Titanic'],['🕷️🧑🕸️','Spider-Man'],['🧙‍♂️💍🌋','Lord of the Rings'],['🦖🏝️🚙','Jurassic Park'],['❄️👸☃️','Frozen'],['🚀🌌⚔️','Star Wars'],['🤡🎈🌧️','It'],['👻🚫🔫','Ghostbusters'],['🦈🏖️🏊','Jaws'],['🦇🌃🃏','The Dark Knight'],['🤖🌱🚀','WALL-E']];
+    const qs = drawFresh('emoji_' + cfg.mode, DATA, 8);
+    let i = 0, score = 0, left = cfg.secs || 60, over = false;
+    api.setInterval(() => {
+      if (over) return; left--; api.setInfo(`⏱️ ${left}s · ${Math.min(i + 1, qs.length)}/${qs.length}`);
+      if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' pts'); api.stage.innerHTML = `<div class="mini-card"><div class="mini-big">⏱️ ${score} PTS</div></div>`; }
+    }, 1000);
     const render = () => {
-      if (i >= qs.length) { api.save(score, score + ' pts'); api.stage.innerHTML = `<div class="mini-card"><div class="mini-big">🍿 ${score} PTS</div><div class="mini-q">All ${qs.length} decoded!</div></div>`; return; }
+      if (over) return;
+      if (i >= qs.length) { over = true; api.save(score, score + ' pts'); api.stage.innerHTML = `<div class="mini-card"><div class="mini-big">🍿 ${score} PTS</div><div class="mini-q">All ${qs.length} decoded!</div></div>`; return; }
       const [em, ans] = qs[i];
       const opts = shuf([ans, ...shuf(DATA.filter(x => x[1] !== ans)).slice(0, 3).map(x => x[1])]);
-      api.setScore(`SCORE: ${score}`); api.setInfo(`${i + 1} / ${qs.length}`);
+      api.setScore(`SCORE: ${score}`); api.setInfo(`⏱️ ${left}s · ${i + 1}/${qs.length}`);
       api.stage.innerHTML = `<div class="mini-card"><div style="font-size:48px;margin:10px 0">${em}</div><div class="mini-opts">${opts.map(o => `<button class="mini-btn" data-v="${o}">${o}</button>`).join('')}</div></div>`;
       api.stage.querySelectorAll('.mini-btn').forEach(b => b.onclick = () => {
+        if (over) return;
         if (b.dataset.v === ans) { score += 100; Arcade.sfxWin(); } else Arcade.sfxLose();
         i++; render();
       });
@@ -263,18 +300,23 @@ window.MINI_ENGINES_PUZZLE = (() => {
     next();
   };
 
-  E.hangman = (api) => {
-    const WORDS = ['GALAXY','ASTRONAUT','CHAMPION','LIGHTNING','ADVENTURE','TREASURE','LABYRINTH','VOLCANO','PYRAMID','SYMPHONY','DIAMOND','RAINBOW'];
-    let word = WORDS[Math.floor(Math.random() * WORDS.length)], guessed = new Set(), wrongs = 0, wins = 0;
+  E.hangman = (api, cfg) => {
+    const WORDS = ['GALAXY','ASTRONAUT','CHAMPION','LIGHTNING','ADVENTURE','TREASURE','LABYRINTH','VOLCANO','PYRAMID','SYMPHONY','DIAMOND','RAINBOW','HURRICANE','TELESCOPE','SATELLITE','PENGUIN'];
+    let word = drawFresh('hangman', WORDS, 1)[0], guessed = new Set(), wrongs = 0, wins = 0, left = cfg.secs || 60, over = false;
+    api.setInterval(() => {
+      if (over) return; left--; api.setInfo(`⏱️ ${left}s · STRIKES: ${wrongs}/6`);
+      if (left <= 0) { over = true; Arcade.sfxWin(); api.save(wins, wins + ' solved'); render(); }
+    }, 1000);
     const render = () => {
       const disp = word.split('').map(c => guessed.has(c) ? c : '_').join(' ');
       const won = !disp.includes('_'), lost = wrongs >= 6;
-      api.setScore(`WINS: ${wins}`); api.setInfo(`STRIKES: ${wrongs}/6`);
+      api.setScore(`WINS: ${wins}`); api.setInfo(`⏱️ ${left}s · STRIKES: ${wrongs}/6`);
       const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-      api.stage.innerHTML = `<div class="mini-card"><div class="mini-big" style="letter-spacing:6px;margin:10px 0">${lost ? word : disp}</div><div class="mini-sub" style="margin-bottom:12px">${won ? '🎉 YOU SOLVED IT!' : (lost ? '💀 OUT OF GUESSES!' : 'Pick a letter:')}</div><div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">${(won || lost) ? `<button class="btn btn-gold" id="hm-next">Next Word →</button>` : letters.map(l => `<button class="mini-btn" style="padding:7px 10px" data-l="${l}" ${guessed.has(l)?'disabled':''}>${l}</button>`).join('')}</div></div>`;
+      api.stage.innerHTML = `<div class="mini-card"><div class="mini-big" style="letter-spacing:6px;margin:10px 0">${(lost || over) ? word : disp}</div><div class="mini-sub" style="margin-bottom:12px">${over ? `⏱️ TIME UP! Solved: ${wins}` : (won ? '🎉 YOU SOLVED IT!' : (lost ? '💀 OUT OF GUESSES!' : 'Pick a letter:'))}</div><div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">${over ? '' : ((won || lost) ? `<button class="btn btn-gold" id="hm-next">Next Word →</button>` : letters.map(l => `<button class="mini-btn" style="padding:7px 10px" data-l="${l}" ${guessed.has(l)?'disabled':''}>${l}</button>`).join(''))}</div></div>`;
+      if (over) return;
       if (won || lost) {
         if (won) { wins++; api.save(wins, wins + ' solved'); }
-        document.getElementById('hm-next').onclick = () => { word = WORDS[Math.floor(Math.random()*WORDS.length)]; guessed = new Set(); wrongs = 0; render(); };
+        document.getElementById('hm-next').onclick = () => { word = drawFresh('hangman', WORDS, 1)[0]; guessed = new Set(); wrongs = 0; render(); };
       } else {
         api.stage.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
           const l = b.dataset.l; guessed.add(l);
@@ -286,16 +328,22 @@ window.MINI_ENGINES_PUZZLE = (() => {
     render();
   };
 
-  E.vowels = (api) => {
-    const WORDS = ['COMPUTER','ELEPHANT','CHOCOLATE','BASKETBALL','MOUNTAIN','UNIVERSE','KEYBOARD','DINOSAUR','HAMBURGER','WATERFALL','TELESCOPE','BUTTERFLY'];
-    let score = 0, idx = 0, list = shuf(WORDS);
+  E.vowels = (api, cfg) => {
+    const WORDS = ['COMPUTER','ELEPHANT','CHOCOLATE','BASKETBALL','MOUNTAIN','UNIVERSE','KEYBOARD','DINOSAUR','HAMBURGER','WATERFALL','TELESCOPE','BUTTERFLY','ASTRONAUT','ORCHESTRA','PINEAPPLE'];
+    let score = 0, idx = 0, left = cfg.secs || 60, over = false, list = drawFresh('vowels', WORDS, 10);
+    api.setInterval(() => {
+      if (over) return; left--; api.setInfo(`⏱️ ${left}s · ${Math.min(idx + 1, list.length)}/${list.length}`);
+      if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' pts'); api.stage.innerHTML = `<div class="mini-card"><div class="mini-big">⏱️ ${score} PTS</div></div>`; }
+    }, 1000);
     const render = () => {
-      if (idx >= list.length) { api.save(score, score + ' pts'); api.stage.innerHTML = `<div class="mini-card"><div class="mini-big">🅰️ ${score} PTS</div><div class="mini-q">All words restored!</div></div>`; return; }
+      if (over) return;
+      if (idx >= list.length) { over = true; api.save(score, score + ' pts'); api.stage.innerHTML = `<div class="mini-card"><div class="mini-big">🅰️ ${score} PTS</div><div class="mini-q">All words restored!</div></div>`; return; }
       const w = list[idx], clue = w.replace(/[AEIOU]/g, '_');
-      api.setScore(`SCORE: ${score}`); api.setInfo(`${idx + 1} / ${list.length}`);
+      api.setScore(`SCORE: ${score}`); api.setInfo(`⏱️ ${left}s · ${idx + 1}/${list.length}`);
       api.stage.innerHTML = `<div class="mini-card"><div class="mini-sub">RESTORE THE MISSING VOWELS:</div><div class="mini-big" style="letter-spacing:5px;margin:10px 0">${clue}</div><div style="display:flex;gap:8px;justify-content:center"><input id="vw-in" class="mini-input" placeholder="Full word..." /><button id="vw-go" class="btn btn-gold">Submit</button><button id="vw-skip" class="btn btn-ghost">Skip</button></div></div>`;
       const inp = document.getElementById('vw-in'); inp.focus();
       const check = () => {
+        if (over) return;
         if (inp.value.trim().toUpperCase() === w) { score += 50; Arcade.sfxWin(); idx++; render(); }
         else { Arcade.beep(220, 0.08, 'sawtooth'); inp.value = ''; inp.focus(); }
       };
@@ -461,22 +509,27 @@ window.MINI_ENGINES_PUZZLE = (() => {
       food: ['🍕','🍔','🍣','🍩','🌮','🍓','🥑','🍦']
     };
     const icons = shuf([...(SETS[cfg.set] || SETS.emoji), ...(SETS[cfg.set] || SETS.emoji)]);
-    let open = [], matched = new Set(), moves = 0, lock = false;
+    let open = [], matched = new Set(), moves = 0, lock = false, left = 60, over = false;
+    api.setInterval(() => {
+      if (over) return; left--; api.setInfo(`⏱️ ${left}s · PAIRS: ${matched.size/2}/8`);
+      if (left <= 0) { over = true; Arcade.sfxLose(); api.stage.innerHTML = `<div class="mini-card"><div class="mini-big">⏱️ TIME UP!</div><div class="mini-q">Matched ${matched.size/2} / 8 pairs!</div></div>`; }
+    }, 1000);
     const render = () => {
-      api.setScore(`MOVES: ${moves}`); api.setInfo(`PAIRS: ${matched.size/2}/8`);
+      if (over) return;
+      api.setScore(`MOVES: ${moves}`); api.setInfo(`⏱️ ${left}s · PAIRS: ${matched.size/2}/8`);
       api.stage.innerHTML = `<div class="mini-grid" style="grid-template-columns:repeat(4,68px)">${icons.map((ic,i)=>{
         const show = matched.has(i) || open.includes(i);
         return `<button class="mini-btn" data-i="${i}" style="height:68px;font-size:28px;background:${matched.has(i)?'rgba(34,197,94,0.22)':'#10203b'}">${show ? ic : '❓'}</button>`;
       }).join('')}</div>`;
-      if (matched.size === 16) { const pts = Math.max(100, 1200 - moves * 25); Arcade.sfxWin(); api.save(pts, `${pts} pts (${moves} moves)`); return; }
+      if (matched.size === 16) { over = true; const pts = Math.max(100, 1200 + left * 10 - moves * 20); Arcade.sfxWin(); api.save(pts, `${pts} pts (${left}s left)`); return; }
       api.stage.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
-        const i = +b.dataset.i; if (lock || matched.has(i) || open.includes(i)) return;
+        const i = +b.dataset.i; if (over || lock || matched.has(i) || open.includes(i)) return;
         open.push(i); Arcade.beep(560, 0.04); render();
         if (open.length === 2) {
           moves++; lock = true;
           const [a, c] = open;
           if (icons[a] === icons[c]) { matched.add(a); matched.add(c); open = []; lock = false; Arcade.beep(840, 0.06); render(); }
-          else api.setTimeout(() => { open = []; lock = false; render(); }, 600);
+          else api.setTimeout(() => { open = []; lock = false; render(); }, 550);
         }
       });
     };

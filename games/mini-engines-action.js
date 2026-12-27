@@ -13,21 +13,25 @@ window.MINI_ENGINES_ACTION = (() => {
     ctx.fillText(sub, cv.width/2, cv.height/2 + 24);
   }
 
-  // 1. CATCHER (Star Catcher, Pizza, Diamonds, Apples, Sushi)
+  // 1. CATCHER (45s Timed Arcade Catch & Dodge!)
   E.catcher = (api, cfg) => {
     const { cv, ctx } = api.makeCanvas(540, 360);
-    let px = 270, pw = 76, score = 0, lives = 3, over = false, items = [], keys = {};
-    api.setHint('← / → or Move Mouse/Touch to catch goodies & dodge hazards!');
+    let px = 270, pw = 76, score = 0, lives = 3, left = cfg.secs || 45, over = false, items = [], keys = {};
+    api.setHint('← / → or Move Mouse/Touch to catch goodies & dodge hazards before time ends!');
     api.addKey(e => { if (['ArrowLeft','ArrowRight','a','d'].includes(e.key)) { e.preventDefault(); keys[e.key] = true; } });
     api.addKeyUp(e => { keys[e.key] = false; });
     cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); px = (e.clientX - r.left) * (cv.width / r.width); });
+    api.setInterval(() => {
+      if (over) return; left--;
+      if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' pts'); }
+    }, 1000);
     api.raf(() => {
       ctx.fillStyle = '#070f20'; ctx.fillRect(0, 0, cv.width, cv.height);
       if (!over) {
         if (keys.ArrowLeft || keys.a) px -= 6.5;
         if (keys.ArrowRight || keys.d) px += 6.5;
         px = Math.max(pw/2, Math.min(cv.width - pw/2, px));
-        if (Math.random() < 0.035 + Math.min(0.03, score * 0.0002)) {
+        if (Math.random() < 0.038 + Math.min(0.03, score * 0.0002)) {
           const r = Math.random();
           const kind = r < 0.24 ? 'bad' : (r < 0.38 ? 'bonus' : 'good');
           items.push({ x: 24 + Math.random() * (cv.width - 48), y: -18, vy: (cfg.spd || 3.2) + Math.random() * 1.8 + score * 0.005, kind });
@@ -50,8 +54,8 @@ window.MINI_ENGINES_ACTION = (() => {
       ctx.beginPath(); ctx.roundRect(px - pw/2, cv.height - 34, pw, 16, 8); ctx.fill();
       ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       items.forEach(it => ctx.fillText(it.kind === 'bad' ? cfg.bad : (it.kind === 'bonus' ? cfg.bonus : cfg.good), it.x, it.y));
-      api.setScore(`SCORE: ${score}`); api.setInfo('❤️'.repeat(Math.max(0, lives)) || '💀');
-      if (over) drawOverlay(ctx, cv, `GAME OVER · ${score}`, 'CLICK RESTART TO PLAY AGAIN', cfg.col);
+      api.setScore(`SCORE: ${score}`); api.setInfo(`⏱️ ${left}s · ${'❤️'.repeat(Math.max(0, lives)) || '💀'}`);
+      if (over) drawOverlay(ctx, cv, left <= 0 ? `TIME UP! · ${score}` : `GAME OVER · ${score}`, 'CLICK RESTART TO PLAY AGAIN', cfg.col);
     });
   };
 
@@ -709,6 +713,359 @@ window.MINI_ENGINES_ACTION = (() => {
       ctx.fillText(String(score), cx, cy);
       api.setScore(`STREAK: ${score}`); api.setInfo(cfg.barMode ? 'SLICE ZONE' : 'PICK LOCK');
       if (over) drawOverlay(ctx, cv, `MISSED! · ${score}`, 'CLICK RESTART TO TRY AGAIN', '#fde047');
+    });
+  };
+
+  // 17. NEON SPACE INVADERS (60s Timed)
+  E.invaders = (api, cfg) => {
+    const { cv, ctx } = api.makeCanvas(540, 360);
+    let px = 270, score = 0, left = cfg.secs || 60, over = false, bullets = [], aliens = [], dir = 1, keys = {}, cd = 0;
+    const spawnWave = () => {
+      aliens = [];
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) aliens.push({ x: 70 + c * 56, y: 48 + r * 38, alive: true });
+    };
+    spawnWave();
+    api.setHint('← / → Move · SPACE or Click to fire plasma bolts!');
+    api.addKey(e => { if (['ArrowLeft','ArrowRight','a','d',' '].includes(e.key)) { e.preventDefault(); keys[e.key] = true; } });
+    api.addKeyUp(e => { keys[e.key] = false; });
+    cv.addEventListener('pointerdown', () => { if (!over && cd <= 0) { bullets.push({ x: px, y: 316 }); cd = 10; Arcade.beep(780, 0.04); } });
+    cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); px = Math.max(24, Math.min(cv.width - 24, (e.clientX - r.left) * (cv.width / r.width))); });
+    api.setInterval(() => { if (!over) { left--; if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' pts'); } } }, 1000);
+    api.raf(() => {
+      ctx.fillStyle = '#050a18'; ctx.fillRect(0, 0, cv.width, cv.height);
+      if (!over) {
+        if (cd > 0) cd--;
+        if (keys.ArrowLeft || keys.a) px = Math.max(24, px - 5.5);
+        if (keys.ArrowRight || keys.d) px = Math.min(cv.width - 24, px + 5.5);
+        if (keys[' '] && cd <= 0) { bullets.push({ x: px, y: 316 }); cd = 12; Arcade.beep(780, 0.04); }
+        let hitEdge = false;
+        aliens.forEach(a => { if (a.alive) { a.x += dir * (1.2 + score * 0.002); if (a.x < 24 || a.x > cv.width - 24) hitEdge = true; } });
+        if (hitEdge) { dir *= -1; aliens.forEach(a => { a.y += 14; if (a.alive && a.y > 300) { over = true; Arcade.sfxLose(); api.save(score, score + ' pts'); } }); }
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          bullets[i].y -= 8;
+          for (const a of aliens) {
+            if (a.alive && Math.hypot(bullets[i].x - a.x, bullets[i].y - a.y) < 18) {
+              a.alive = false; bullets.splice(i, 1); score += 25; Arcade.beep(520, 0.05); break;
+            }
+          }
+          if (bullets[i] && bullets[i].y < -10) bullets.splice(i, 1);
+        }
+        if (aliens.every(a => !a.alive)) { score += 100; Arcade.sfxWin(); spawnWave(); }
+      }
+      ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      aliens.forEach(a => { if (a.alive) ctx.fillText('👾', a.x, a.y); });
+      ctx.fillStyle = '#fde047'; bullets.forEach(b => ctx.fillRect(b.x - 2, b.y - 8, 4, 14));
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(px - 18, 326, 36, 12); ctx.fillRect(px - 5, 318, 10, 8);
+      api.setScore(`SCORE: ${score}`); api.setInfo(`⏱️ ${left}s`);
+      if (over) drawOverlay(ctx, cv, `WAVE OVER · ${score}`, 'CLICK RESTART TO BLAST AGAIN', '#38bdf8');
+    });
+  };
+
+  // 18. CASTLE CANNON BLASTER (60s Timed)
+  E.cannon = (api, cfg) => {
+    const { cv, ctx } = api.makeCanvas(540, 340);
+    let ang = -0.65, score = 0, left = cfg.secs || 60, over = false, balls = [];
+    let target = { x: 430, y: 200, vy: 2.2 };
+    const fire = () => { if (!over) { balls.push({ x: 52, y: 290, vx: Math.cos(ang) * 11, vy: Math.sin(ang) * 11 }); Arcade.beep(320, 0.07, 'square'); } };
+    api.setHint('↑ / ↓ or Move Mouse to aim cannon · SPACE / Click to fire!');
+    api.addKey(e => {
+      if (e.key === 'ArrowUp' || e.key === 'w') { e.preventDefault(); ang = Math.max(-1.35, ang - 0.08); }
+      if (e.key === 'ArrowDown' || e.key === 's') { e.preventDefault(); ang = Math.min(-0.15, ang + 0.08); }
+      if (!e.repeat && e.code === 'Space') { e.preventDefault(); fire(); }
+    });
+    cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); const mx = (e.clientX - r.left)*(cv.width/r.width), my = (e.clientY - r.top)*(cv.height/r.height); ang = Math.max(-1.4, Math.min(-0.1, Math.atan2(my - 290, Math.max(10, mx - 52)))); });
+    cv.addEventListener('pointerdown', fire);
+    api.setInterval(() => { if (!over) { left--; if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' pts'); } } }, 1000);
+    api.raf(() => {
+      ctx.fillStyle = '#0c1528'; ctx.fillRect(0, 0, cv.width, cv.height);
+      if (!over) {
+        target.y += target.vy; if (target.y < 50 || target.y > 290) target.vy *= -1;
+        for (let i = balls.length - 1; i >= 0; i--) {
+          const b = balls[i]; b.vy += 0.24; b.x += b.vx; b.y += b.vy;
+          if (Math.hypot(b.x - target.x, b.y - target.y) < 28) {
+            score += 50; balls.splice(i, 1); target.x = 280 + Math.random() * 210; target.vy = (Math.random()<0.5?-1:1)*(2 + Math.random()*2.5);
+            Arcade.sfxWin(); continue;
+          }
+          if (b.x > cv.width + 20 || b.y > cv.height + 20) balls.splice(i, 1);
+        }
+      }
+      ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(46, 294); ctx.lineTo(46 + Math.cos(ang)*36, 294 + Math.sin(ang)*36); ctx.stroke();
+      ctx.fillStyle = '#fde047'; balls.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, Math.PI*2); ctx.fill(); });
+      ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🏰', target.x, target.y);
+      api.setScore(`SCORE: ${score}`); api.setInfo(`⏱️ ${left}s`);
+      if (over) drawOverlay(ctx, cv, `TIME UP! · ${score}`, 'CLICK RESTART TO BLAST AGAIN', '#fb923c');
+    });
+  };
+
+  // 19. LUNAR ROCKET LANDER
+  E.lander = (api) => {
+    const { cv, ctx } = api.makeCanvas(520, 360);
+    let x = 260, y = 45, vx = 0, vy = 0, fuel = 100, padX = 140 + Math.random() * 240, score = 0, over = false, keys = {};
+    const resetPad = () => { x = 80 + Math.random() * 360; y = 40; vx = 0; vy = 0; fuel = 100; padX = 80 + Math.random() * 360; };
+    api.setHint('Hold ↑ / SPACE to thrust · ← / → to steer · Land gently on the GOLD pad!');
+    api.addKey(e => { if (['ArrowUp','ArrowLeft','ArrowRight',' ','w','a','d'].includes(e.key)) { e.preventDefault(); keys[e.key] = true; } });
+    api.addKeyUp(e => { keys[e.key] = false; });
+    api.raf(() => {
+      ctx.fillStyle = '#060816'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = '#334155'; ctx.fillRect(0, 330, cv.width, 30);
+      ctx.fillStyle = '#fde047'; ctx.fillRect(padX - 42, 326, 84, 8);
+      if (!over) {
+        vy += 0.065;
+        if ((keys.ArrowUp || keys[' '] || keys.w) && fuel > 0) { vy -= 0.15; fuel = Math.max(0, fuel - 0.35); }
+        if ((keys.ArrowLeft || keys.a) && fuel > 0) { vx -= 0.08; fuel = Math.max(0, fuel - 0.15); }
+        if ((keys.ArrowRight || keys.d) && fuel > 0) { vx += 0.08; fuel = Math.max(0, fuel - 0.15); }
+        x = Math.max(18, Math.min(cv.width - 18, x + vx)); y += vy;
+        if (y >= 314) {
+          if (Math.abs(x - padX) < 42 && vy < 2.6 && Math.abs(vx) < 2.0) {
+            score += 100 + Math.round(fuel); Arcade.sfxWin(); api.save(score, score + ' pts'); resetPad();
+          } else { over = true; Arcade.sfxLose(); api.save(score, score + ' pts'); }
+        }
+      }
+      ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🚀', x, y);
+      api.setScore(`SCORE: ${score}`); api.setInfo(`FUEL: ${Math.round(fuel)}% · VY: ${vy.toFixed(1)}`);
+      if (over) drawOverlay(ctx, cv, `CRASHED! · ${score}`, 'CLICK RESTART TO LAND AGAIN', '#fde047');
+    });
+  };
+
+  // 20. LASER SQUASH WALL (45s Timed)
+  E.squash = (api, cfg) => {
+    const { cv, ctx } = api.makeCanvas(520, 340);
+    let px = 260, bx = 260, by = 120, vx = 4.5, vy = 4.2, score = 0, left = cfg.secs || 45, over = false;
+    api.setHint('Move Mouse / Touch left-right to keep the plasma ball rallying!');
+    cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); px = Math.max(46, Math.min(cv.width - 46, (e.clientX - r.left) * (cv.width / r.width))); });
+    api.setInterval(() => { if (!over) { left--; if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' hits'); } } }, 1000);
+    api.raf(() => {
+      ctx.fillStyle = '#071426'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = '#4ade80'; ctx.fillRect(0, 0, cv.width, 10);
+      if (!over) {
+        bx += vx; by += vy;
+        if (bx < 10 || bx > cv.width - 10) vx *= -1;
+        if (by < 18) { vy = Math.abs(vy); score += 10; Arcade.beep(680, 0.04); }
+        if (by > 304 && by < 322 && Math.abs(bx - px) < 52 && vy > 0) {
+          vy = -Math.min(8.5, Math.abs(vy) * 1.03); vx = (bx - px) * 0.14; Arcade.beep(520, 0.04);
+        }
+        if (by > cv.height + 14) { over = true; Arcade.sfxLose(); api.save(score, score + ' pts'); }
+      }
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(px - 46, 310, 92, 12);
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI*2); ctx.fill();
+      api.setScore(`SCORE: ${score}`); api.setInfo(`⏱️ ${left}s`);
+      if (over) drawOverlay(ctx, cv, `RALLY OVER · ${score}`, 'CLICK RESTART TO PLAY AGAIN', '#4ade80');
+    });
+  };
+
+  // 21. SUMO BUMPER ARENA (45s Timed)
+  E.sumo = (api, cfg) => {
+    const { cv, ctx } = api.makeCanvas(420, 380);
+    const cx = 210, cy = 190, R = 155;
+    let p = { x: 210, y: 230, vx: 0, vy: 0 }, bots = [], score = 0, left = cfg.secs || 45, over = false, keys = {};
+    const spawnBot = () => { const a = Math.random()*Math.PI*2; bots.push({ x: cx + Math.cos(a)*85, y: cy + Math.sin(a)*85, vx: 0, vy: 0 }); };
+    spawnBot(); spawnBot();
+    api.setHint('Arrow Keys / WASD to ram red bots off the glowing sumo ring!');
+    api.addKey(e => { if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d'].includes(e.key)) { e.preventDefault(); keys[e.key] = true; } });
+    api.addKeyUp(e => { keys[e.key] = false; });
+    api.setInterval(() => { if (!over) { left--; if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' KOs'); } } }, 1000);
+    api.raf(() => {
+      ctx.fillStyle = '#070c1a'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = '#13223d'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#f45b84'; ctx.lineWidth = 4; ctx.stroke();
+      if (!over) {
+        if (keys.ArrowLeft || keys.a) p.vx -= 0.45;
+        if (keys.ArrowRight || keys.d) p.vx += 0.45;
+        if (keys.ArrowUp || keys.w) p.vy -= 0.45;
+        if (keys.ArrowDown || keys.s) p.vy += 0.45;
+        p.vx *= 0.92; p.vy *= 0.92; p.x += p.vx; p.y += p.vy;
+        if (Math.hypot(p.x - cx, p.y - cy) > R) { over = true; Arcade.sfxLose(); api.save(score, score + ' KOs'); }
+        for (let i = bots.length - 1; i >= 0; i--) {
+          const b = bots[i];
+          const a = Math.atan2(p.y - b.y, p.x - b.x);
+          b.vx = b.vx * 0.94 + Math.cos(a) * 0.18; b.vy = b.vy * 0.94 + Math.sin(a) * 0.18;
+          b.x += b.vx; b.y += b.vy;
+          const d = Math.hypot(p.x - b.x, p.y - b.y);
+          if (d < 34 && d > 0.1) {
+            const nx = (b.x - p.x)/d, ny = (b.y - p.y)/d;
+            b.vx += nx * 6.5; b.vy += ny * 6.5; p.vx -= nx * 2.2; p.vy -= ny * 2.2;
+            Arcade.beep(480, 0.05);
+          }
+          if (Math.hypot(b.x - cx, b.y - cy) > R) { score += 50; bots.splice(i, 1); spawnBot(); Arcade.sfxWin(); }
+        }
+      }
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(p.x, p.y, 17, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#ef4444'; bots.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, 17, 0, Math.PI*2); ctx.fill(); });
+      api.setScore(`SCORE: ${score}`); api.setInfo(`⏱️ ${left}s`);
+      if (over) drawOverlay(ctx, cv, `ARENA OVER · ${score}`, 'CLICK RESTART TO BATTLE AGAIN', '#f45b84');
+    });
+  };
+
+  // 22. NEON COIN DASH (45s Timed)
+  E.coindash = (api, cfg) => {
+    const { cv, ctx } = api.makeCanvas(520, 340);
+    let px = 260, py = 170, score = 0, left = cfg.secs || 45, over = false, keys = {};
+    let coin = { x: 100 + Math.random()*320, y: 60 + Math.random()*220 };
+    let bots = [{x:80,y:80,vx:2.8,vy:2.2},{x:440,y:260,vx:-2.6,vy:-2.4}];
+    api.setHint('Arrow Keys / WASD to grab 🪙 coins & dodge patrolling sentries!');
+    api.addKey(e => { if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d'].includes(e.key)) { e.preventDefault(); keys[e.key] = true; } });
+    api.addKeyUp(e => { keys[e.key] = false; });
+    api.setInterval(() => { if (!over) { left--; if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' pts'); } } }, 1000);
+    api.raf(() => {
+      ctx.fillStyle = '#071022'; ctx.fillRect(0, 0, cv.width, cv.height);
+      if (!over) {
+        if (keys.ArrowLeft || keys.a) px = Math.max(18, px - 5);
+        if (keys.ArrowRight || keys.d) px = Math.min(cv.width - 18, px + 5);
+        if (keys.ArrowUp || keys.w) py = Math.max(18, py - 5);
+        if (keys.ArrowDown || keys.s) py = Math.min(cv.height - 18, py + 5);
+        if (Math.hypot(px - coin.x, py - coin.y) < 26) {
+          score += 25; coin = { x: 40 + Math.random()*(cv.width-80), y: 40 + Math.random()*(cv.height-80) }; Arcade.beep(860, 0.05);
+        }
+        bots.forEach(b => {
+          b.x += b.vx; b.y += b.vy;
+          if (b.x < 18 || b.x > cv.width - 18) b.vx *= -1;
+          if (b.y < 18 || b.y > cv.height - 18) b.vy *= -1;
+          if (Math.hypot(px - b.x, py - b.y) < 24) { over = true; Arcade.sfxLose(); api.save(score, score + ' pts'); }
+        });
+      }
+      ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🪙', coin.x, coin.y);
+      ctx.fillText('🤖', px, py);
+      bots.forEach(b => ctx.fillText('🔴', b.x, b.y));
+      api.setScore(`COINS: ${score}`); api.setInfo(`⏱️ ${left}s`);
+      if (over) drawOverlay(ctx, cv, `DASH OVER · ${score}`, 'CLICK RESTART TO DASH AGAIN', '#fde047');
+    });
+  };
+
+  // 23. SPEED BRICK BLITZ (45s Timed Mini Arkanoid)
+  E.brickblitz = (api, cfg) => {
+    const { cv, ctx } = api.makeCanvas(520, 340);
+    let px = 260, bx = 260, by = 260, vx = 4, vy = -4.5, score = 0, left = cfg.secs || 45, over = false, bricks = [];
+    const fillBricks = () => {
+      bricks = [];
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) bricks.push({ x: 24 + c*60, y: 28 + r*24, alive: true, c: ['#f45b84','#a855f7','#38bdf8','#4ade80'][r] });
+    };
+    fillBricks();
+    api.setHint('Move Mouse / Touch to smash neon bricks before the 45s timer hits 0!');
+    cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); px = Math.max(46, Math.min(cv.width - 46, (e.clientX - r.left)*(cv.width/r.width))); });
+    api.setInterval(() => { if (!over) { left--; if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' pts'); } } }, 1000);
+    api.raf(() => {
+      ctx.fillStyle = '#070f20'; ctx.fillRect(0, 0, cv.width, cv.height);
+      if (!over) {
+        bx += vx; by += vy;
+        if (bx < 8 || bx > cv.width - 8) vx *= -1;
+        if (by < 8) vy = Math.abs(vy);
+        if (by > 304 && by < 322 && Math.abs(bx - px) < 52 && vy > 0) { vy = -Math.abs(vy); vx = (bx - px) * 0.13; Arcade.beep(520, 0.04); }
+        if (by > cv.height + 12) { bx = px; by = 260; vy = -4.5; Arcade.sfxLose(); }
+        for (const br of bricks) {
+          if (br.alive && bx > br.x && bx < br.x + 54 && by > br.y && by < br.y + 18) {
+            br.alive = false; vy *= -1; score += 20; Arcade.beep(780, 0.04); break;
+          }
+        }
+        if (bricks.every(b => !b.alive)) { score += 100; fillBricks(); Arcade.sfxWin(); }
+      }
+      bricks.forEach(br => { if (br.alive) { ctx.fillStyle = br.c; ctx.fillRect(br.x, br.y, 54, 18); } });
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(px - 46, 310, 92, 12);
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(bx, by, 8, 0, Math.PI*2); ctx.fill();
+      api.setScore(`SCORE: ${score}`); api.setInfo(`⏱️ ${left}s`);
+      if (over) drawOverlay(ctx, cv, `BLITZ OVER · ${score}`, 'CLICK RESTART TO SMASH AGAIN', '#a855f7');
+    });
+  };
+
+  // 24. KATANA FRUIT ARC (45s Timed)
+  E.fruitslash = (api, cfg) => {
+    const { cv, ctx } = api.makeCanvas(540, 360);
+    const FRUITS = ['🍉','🍍','🍎','🍊','🍓','🥝'];
+    let score = 0, left = cfg.secs || 45, over = false, items = [], tick = 0;
+    const slash = (mx, my) => {
+      if (over) return;
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        if (Math.hypot(it.x - mx, it.y - my) < 30) {
+          if (it.bad) { score = Math.max(0, score - 25); Arcade.sfxLose(); }
+          else { score += 15; Arcade.beep(840, 0.04); }
+          items.splice(i, 1);
+        }
+      }
+    };
+    api.setHint('Swipe / Drag or Click flying fruits mid-air — NEVER slice bombs!');
+    cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); slash((e.clientX-r.left)*(cv.width/r.width), (e.clientY-r.top)*(cv.height/r.height)); });
+    cv.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') { const r = cv.getBoundingClientRect(); slash((e.clientX-r.left)*(cv.width/r.width), (e.clientY-r.top)*(cv.height/r.height)); } });
+    api.setInterval(() => { if (!over) { left--; if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' pts'); } } }, 1000);
+    api.raf(() => {
+      ctx.fillStyle = '#0a1420'; ctx.fillRect(0, 0, cv.width, cv.height);
+      if (!over) {
+        tick++;
+        if (tick % 32 === 0) {
+          const bad = Math.random() < 0.2;
+          items.push({ x: 80 + Math.random()*380, y: 370, vx: (Math.random()-0.5)*3.5, vy: -(9.5 + Math.random()*2.5), bad, ic: bad ? '💣' : FRUITS[Math.floor(Math.random()*FRUITS.length)] });
+        }
+        for (let i = items.length - 1; i >= 0; i--) {
+          items[i].vy += 0.22; items[i].x += items[i].vx; items[i].y += items[i].vy;
+          if (items[i].y > 410) items.splice(i, 1);
+        }
+      }
+      ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      items.forEach(it => ctx.fillText(it.ic, it.x, it.y));
+      api.setScore(`SLICED: ${score}`); api.setInfo(`⏱️ ${left}s`);
+      if (over) drawOverlay(ctx, cv, `TIME UP! · ${score}`, 'CLICK RESTART TO SLICE AGAIN', '#22c55e');
+    });
+  };
+
+  // 25. PLANET SHIELD 360 (45s Timed)
+  E.shield360 = (api, cfg) => {
+    const { cv, ctx } = api.makeCanvas(420, 380);
+    const cx = 210, cy = 190;
+    let ang = 0, score = 0, left = cfg.secs || 45, over = false, rocks = [], tick = 0;
+    api.setHint('Move Mouse around Earth (or ← / →) to block incoming meteors!');
+    cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); ang = Math.atan2((e.clientY-r.top)*(cv.height/r.height) - cy, (e.clientX-r.left)*(cv.width/r.width) - cx); });
+    api.addKey(e => { if (e.key === 'ArrowLeft') ang -= 0.22; if (e.key === 'ArrowRight') ang += 0.22; });
+    api.setInterval(() => { if (!over) { left--; if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' blocked'); } } }, 1000);
+    api.raf(() => {
+      ctx.fillStyle = '#050916'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(cx, cy, 28, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(cx, cy, 52, ang - 0.55, ang + 0.55); ctx.stroke();
+      if (!over) {
+        tick++;
+        if (tick % 36 === 0) { const a = Math.random()*Math.PI*2; rocks.push({ a, d: 210, sp: 2.3 + Math.random()*1.4 }); }
+        for (let i = rocks.length - 1; i >= 0; i--) {
+          const rk = rocks[i]; rk.d -= rk.sp;
+          const diff = Math.abs(Math.atan2(Math.sin(rk.a - ang), Math.cos(rk.a - ang)));
+          if (rk.d <= 56 && rk.d >= 42 && diff < 0.62) { score += 20; rocks.splice(i, 1); Arcade.beep(780, 0.04); continue; }
+          if (rk.d < 30) { over = true; Arcade.sfxLose(); api.save(score, score + ' pts'); }
+        }
+      }
+      ctx.fillStyle = '#f97316';
+      rocks.forEach(rk => { ctx.beginPath(); ctx.arc(cx + Math.cos(rk.a)*rk.d, cy + Math.sin(rk.a)*rk.d, 8, 0, Math.PI*2); ctx.fill(); });
+      api.setScore(`BLOCKED: ${score}`); api.setInfo(`⏱️ ${left}s`);
+      if (over) drawOverlay(ctx, cv, left <= 0 ? `EARTH SAVED! · ${score}` : `IMPACT! · ${score}`, 'CLICK RESTART TO DEFEND AGAIN', '#38bdf8');
+    });
+  };
+
+  // 26. TURBO OVAL DRIFT (45s Timed)
+  E.ovaldrift = (api, cfg) => {
+    const { cv, ctx } = api.makeCanvas(520, 340);
+    let ang = 0, lane = 1, score = 0, left = cfg.secs || 45, over = false, oils = [];
+    const rx = [145, 195], ry = [88, 128];
+    const swap = () => { if (!over) { lane = 1 - lane; Arcade.beep(560, 0.04); } };
+    for (let k = 0; k < 3; k++) oils.push({ a: 1.5 + k * 2.0, lane: k % 2 });
+    api.setHint('SPACE / Click to switch between Inner & Outer Drift Lanes!');
+    api.addKey(e => { if (!e.repeat && (e.code === 'Space' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); swap(); } });
+    cv.addEventListener('pointerdown', swap);
+    api.setInterval(() => { if (!over) { left--; if (left <= 0) { over = true; Arcade.sfxWin(); api.save(score, score + ' pts'); } } }, 1000);
+    api.raf(() => {
+      ctx.fillStyle = '#070f20'; ctx.fillRect(0, 0, cv.width, cv.height);
+      const cx = 260, cy = 170;
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 44; ctx.beginPath(); ctx.ellipse(cx, cy, 170, 108, 0, 0, Math.PI*2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(253,224,71,0.4)'; ctx.lineWidth = 2; ctx.setLineDash([10,10]); ctx.beginPath(); ctx.ellipse(cx, cy, 170, 108, 0, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+      if (!over) {
+        ang += 0.048; score++;
+        for (const o of oils) {
+          const d = Math.abs(Math.atan2(Math.sin(ang - o.a), Math.cos(ang - o.a)));
+          if (d < 0.14 && o.lane === lane) { over = true; Arcade.sfxLose(); api.save(score, score + ' pts'); }
+        }
+      }
+      ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      oils.forEach(o => ctx.fillText('🛢️', cx + Math.cos(o.a)*rx[o.lane], cy + Math.sin(o.a)*ry[o.lane]));
+      ctx.font = '26px sans-serif';
+      ctx.fillText('🏎️', cx + Math.cos(ang)*rx[lane], cy + Math.sin(ang)*ry[lane]);
+      api.setScore(`DRIFT: ${score}`); api.setInfo(`⏱️ ${left}s`);
+      if (over) drawOverlay(ctx, cv, left <= 0 ? `FINISH! · ${score}` : `SPUN OUT! · ${score}`, 'CLICK RESTART TO DRIFT AGAIN', '#ef4444');
     });
   };
 

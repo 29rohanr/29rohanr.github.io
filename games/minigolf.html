@@ -21,7 +21,10 @@
         <span class="stat-pill" id="s-strokes" style="color:#fde047">STROKES: 0</span>
         <span class="stat-pill" id="s-total" style="color:#38bdf8">TOTAL: E</span>
         <span class="stat-pill" id="s-best" style="color:#f45b84">🏆 BEST: —</span>
-        <button class="btn btn-ghost" id="btn-reset-hole" style="padding:6px 10px;font-size:11.5px">↻ Reset Hole</button>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-ghost" id="btn-reset-hole" style="padding:6px 10px;font-size:11.5px">↻ Reset Hole</button>
+          <button class="btn btn-cyan" id="btn-new-course" style="padding:6px 10px;font-size:11.5px">🎲 New 9 Holes</button>
+        </div>
       </div>
       <canvas id="cv" class="arcade-canvas" width="720" height="420"></canvas>
       <div class="legend">
@@ -42,87 +45,154 @@
     const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
     document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('minigolf', '—');
 
-    // 9 Handcrafted Holes with Par 3s, Par 4s, and Par 5s + Rich Obstacles!
-    const HOLES = [
-      // Hole 1 — Par 3: Warmup Bank Shot + Sand Trap
-      { par: 3, name: 'Opening Green', start: [90, 210], cup: [620, 210],
-        walls: [[310, 120, 22, 180]],
-        sands: [[430, 150, 90, 120]], waters: [], boosts: [], bumpers: [], gates: [], portals: [] },
+    // Procedural 9-Hole Course Generator: creates a BRAND-NEW randomized 9-hole course on every restart!
+    function ri(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+    function rf(a, b) { return a + Math.random() * (b - a); }
 
-      // Hole 2 — Par 4: Dogleg Corridor with Moving Gate & Sand
-      { par: 4, name: 'Windmill Gate', start: [80, 340], cup: [635, 85],
-        walls: [[220, 140, 24, 280], [450, 0, 24, 260]],
-        sands: [[260, 290, 150, 80]], waters: [],
-        boosts: [{ x: 110, y: 120, w: 60, h: 36, vx: 0, vy: -0.55 }],
-        bumpers: [], gates: [{ x: 340, y: 140, w: 18, h: 95, minY: 40, maxY: 270, speed: 1.8 }], portals: [] },
+    function generateNewCourse() {
+      const NAMES = [
+        'Nebula Fairway', 'Windmill Gate', 'Aqua Bridge', 'Pinball Canyon', 'Quantum Portals',
+        'Sky Archipelago', 'Bumper Arena', 'Twin Wormholes', 'Grand Finale', 'Meteor Dogleg',
+        'Solar Slalom', 'Vortex Green', 'Turbo Chasm', 'Gravity Bunkers', 'Supernova Alley'
+      ].sort(() => Math.random() - 0.5);
 
-      // Hole 3 — Par 4: Water Moat & Turbo Bridge
-      { par: 4, name: 'Aqua Bridge', start: [80, 210], cup: [630, 210],
-        walls: [[260, 0, 22, 150], [260, 270, 22, 150]],
-        sands: [[480, 70, 85, 85], [480, 265, 85, 85]],
-        waters: [[300, 18, 140, 150], [300, 252, 140, 150]],
-        boosts: [{ x: 325, y: 185, w: 90, h: 50, vx: 0.65, vy: 0 }],
-        bumpers: [{ x: 560, y: 210, r: 18 }], gates: [], portals: [] },
+      const archetypes = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5);
+      // Keep an easier Par 3/4 warmup on Hole 1 and a challenging Par 5 on Hole 9
+      const holes = [];
 
-      // Hole 4 — Par 5: Pinball Canyon (Long Zig-Zag with 5 Bumpers & 2 Moving Gates!)
-      { par: 5, name: 'Pinball Canyon', start: [70, 70], cup: [650, 350],
-        walls: [[0, 145, 520, 20], [200, 265, 520, 20]],
-        sands: [[260, 180, 110, 70]],
-        waters: [[560, 20, 130, 110]],
-        boosts: [{ x: 540, y: 175, w: 50, h: 75, vx: -0.6, vy: 0 }],
-        bumpers: [{ x: 220, y: 75, r: 18 }, { x: 380, y: 75, r: 18 }, { x: 110, y: 215, r: 18 }, { x: 350, y: 345, r: 18 }, { x: 510, y: 345, r: 18 }],
-        gates: [{ x: 450, y: 170, w: 16, h: 70, minY: 170, maxY: 195, speed: 1.4 }], portals: [] },
+      for (let i = 0; i < 9; i++) {
+        const kind = i === 0 ? 0 : (i === 8 ? 8 : archetypes[i]);
+        const name = NAMES[i];
+        const flipY = Math.random() < 0.5;
+        const fy = (y) => flipY ? (420 - y) : y;
+        const fRect = (x, y, w, h) => flipY ? [x, 420 - y - h, w, h] : [x, y, w, h];
 
-      // Hole 5 — Par 4: Wormhole Shortcut
-      { par: 4, name: 'Quantum Portals', start: [80, 330], cup: [635, 90],
-        walls: [[350, 0, 24, 420]], // full dividing wall — must use portal!
-        sands: [[160, 240, 120, 90], [450, 160, 110, 90]],
-        waters: [[160, 30, 130, 90]],
-        boosts: [],
-        bumpers: [{ x: 520, y: 90, r: 18 }, { x: 580, y: 165, r: 16 }],
-        gates: [],
-        portals: [{ x1: 245, y1: 165, x2: 435, y2: 330, r: 18 }] },
+        if (kind === 0) {
+          // Par 3: Bank Shot + Sand + Optional Bumper
+          const sy = ri(90, 330), cy = ri(90, 330);
+          const wx = ri(270, 370), wh = ri(130, 185), wy = ri(80, 420 - wh - 80);
+          holes.push({
+            par: 3, name, start: [85, sy], cup: [625, cy],
+            walls: [[wx, wy, 22, wh]],
+            sands: [[ri(420, 490), ri(90, 230), ri(80, 110), ri(90, 120)]],
+            waters: [], boosts: [],
+            bumpers: [{ x: ri(200, 250), y: ri(110, 310), r: 18 }, { x: ri(520, 560), y: ri(100, 320), r: 17 }],
+            gates: [], portals: []
+          });
+        } else if (kind === 1) {
+          // Par 4: Dogleg Corridor with Moving Gate & Boost
+          const wx1 = ri(200, 250), wx2 = ri(430, 480);
+          holes.push({
+            par: 4, name, start: [80, fy(340)], cup: [635, fy(85)],
+            walls: [fRect(wx1, 140, 24, 280), fRect(wx2, 0, 24, 255)],
+            sands: [fRect(wx1 + 35, 290, 130, 80)],
+            waters: [],
+            boosts: [{ x: 105, y: flipY ? 260 : 120, w: 60, h: 36, vx: 0, vy: flipY ? 0.58 : -0.58 }],
+            bumpers: [{ x: ri(530, 580), y: fy(175), r: 18 }],
+            gates: [{ x: Math.round((wx1 + wx2) / 2), y: 140, w: 18, h: ri(75, 105), minY: 40, maxY: 265, speed: rf(1.6, 2.4) }],
+            portals: []
+          });
+        } else if (kind === 2) {
+          // Par 4: Water Moat & Turbo Bridge
+          const gapY = ri(155, 265);
+          holes.push({
+            par: 4, name, start: [80, gapY], cup: [630, ri(110, 310)],
+            walls: [[250, 0, 22, Math.max(40, gapY - 65)], [250, gapY + 65, 22, Math.max(40, 420 - (gapY + 65))]],
+            sands: [[485, ri(60, 130), 85, 80], [485, ri(230, 290), 85, 80]],
+            waters: [[295, 18, 145, Math.max(45, gapY - 75)], [295, gapY + 55, 145, Math.max(45, 400 - (gapY + 55))]],
+            boosts: [{ x: 320, y: gapY - 25, w: 95, h: 50, vx: 0.68, vy: 0 }],
+            bumpers: [{ x: ri(540, 580), y: gapY, r: 19 }],
+            gates: [], portals: []
+          });
+        } else if (kind === 3) {
+          // Par 5: Pinball Canyon (Zig-Zag + 5 Super Bumpers + Moving Gate)
+          holes.push({
+            par: 5, name, start: [70, fy(70)], cup: [650, fy(350)],
+            walls: [fRect(0, 145, ri(480, 535), 20), fRect(ri(185, 230), 265, 535, 20)],
+            sands: [fRect(250, 180, 110, 68)],
+            waters: [fRect(560, 20, 125, 105)],
+            boosts: [{ x: 540, y: 175, w: 50, h: 75, vx: -0.62, vy: 0 }],
+            bumpers: [
+              { x: ri(190, 240), y: fy(75), r: 18 }, { x: ri(350, 410), y: fy(75), r: 18 },
+              { x: ri(95, 135), y: 215, r: 18 }, { x: ri(320, 380), y: fy(345), r: 18 },
+              { x: ri(490, 540), y: fy(345), r: 18 }
+            ],
+            gates: [{ x: ri(425, 470), y: 170, w: 16, h: 66, minY: 168, maxY: 196, speed: rf(1.4, 2.1) }],
+            portals: []
+          });
+        } else if (kind === 4) {
+          // Par 4: Quantum Wormhole Shortcut
+          const divX = ri(325, 385);
+          holes.push({
+            par: 4, name, start: [80, fy(330)], cup: [635, fy(90)],
+            walls: [[divX, 0, 24, 420]],
+            sands: [fRect(150, 240, 115, 85), fRect(divX + 85, 160, 105, 85)],
+            waters: [fRect(150, 30, 125, 85)],
+            boosts: [],
+            bumpers: [{ x: divX + 160, y: fy(95), r: 18 }, { x: divX + 215, y: fy(175), r: 17 }],
+            gates: [],
+            portals: [{ x1: ri(195, divX - 65), y1: fy(ri(135, 200)), x2: ri(divX + 65, divX + 120), y2: fy(ri(295, 350)), r: 18 }]
+          });
+        } else if (kind === 5) {
+          // Par 5: Sky Archipelago
+          holes.push({
+            par: 5, name, start: [70, 210], cup: [645, ri(120, 300)],
+            walls: [[190, 0, 20, 135], [190, 285, 20, 135], [485, ri(85, 125), 20, 215]],
+            sands: [[260, 170, 80, 80]],
+            waters: [[220, 15, 235, 120], [220, 285, 235, 120]],
+            boosts: [{ x: 365, y: 185, w: 75, h: 50, vx: 0.65, vy: 0 }],
+            bumpers: [{ x: 575, y: 140, r: 17 }, { x: 575, y: 280, r: 17 }],
+            gates: [{ x: 530, y: 40, w: 16, h: 80, minY: 15, maxY: 315, speed: rf(1.9, 2.6) }],
+            portals: []
+          });
+        } else if (kind === 6) {
+          // Par 3: Bumper Chaos Arena
+          holes.push({
+            par: 3, name, start: [85, ri(120, 300)], cup: [630, ri(120, 300)],
+            walls: [[ri(320, 380), ri(135, 175), 22, 110]],
+            sands: [], waters: [],
+            boosts: [{ x: 180, y: 65, w: 70, h: 38, vx: 0.58, vy: 0 }, { x: 180, y: 315, w: 70, h: 38, vx: 0.58, vy: 0 }],
+            bumpers: [
+              { x: ri(230, 280), y: ri(160, 260), r: 20 },
+              { x: ri(430, 480), y: ri(100, 155), r: 20 },
+              { x: ri(430, 480), y: ri(265, 320), r: 20 },
+              { x: ri(530, 565), y: 210, r: 18 }
+            ],
+            gates: [], portals: []
+          });
+        } else if (kind === 7) {
+          // Par 5: Twin Wormholes Fortress
+          holes.push({
+            par: 5, name, start: [70, fy(350)], cup: [640, fy(70)],
+            walls: [[230, 0, 22, 420], [470, 0, 22, 420]],
+            sands: [fRect(280, 180, 145, 75)],
+            waters: [fRect(280, 20, 145, 90), fRect(510, 250, 175, 135)],
+            boosts: [{ x: 110, y: 170, w: 50, h: 65, vx: 0, vy: flipY ? 0.58 : -0.58 }],
+            bumpers: [{ x: 355, y: fy(330), r: 18 }, { x: 565, y: fy(155), r: 18 }],
+            gates: [{ x: 350, y: 120, w: 18, h: 70, minY: 115, maxY: 260, speed: rf(1.7, 2.3) }],
+            portals: [
+              { x1: 145, y1: fy(75), x2: 295, y2: fy(345), r: 18 },
+              { x1: 420, y1: fy(345), x2: 545, y2: fy(195), r: 18 }
+            ]
+          });
+        } else {
+          // Par 5: Championship Finale
+          holes.push({
+            par: 5, name, start: [65, 210], cup: [650, ri(150, 270)],
+            walls: [[175, 0, 20, 150], [175, 270, 20, 150], [375, ri(95, 125), 20, 195], [545, 0, 20, 145], [545, 275, 20, 145]],
+            sands: [[230, 60, 100, 75], [230, 285, 100, 75]],
+            waters: [[425, 25, 90, 100], [425, 295, 90, 100]],
+            boosts: [{ x: 245, y: 185, w: 80, h: 50, vx: 0.68, vy: 0 }],
+            bumpers: [{ x: 465, y: 210, r: 20 }, { x: 600, y: 125, r: 16 }, { x: 600, y: 295, r: 16 }],
+            gates: [{ x: 575, y: 150, w: 16, h: 75, minY: 135, maxY: 210, speed: rf(2.0, 2.7) }],
+            portals: []
+          });
+        }
+      }
+      return holes;
+    }
 
-      // Hole 6 — Par 5: Island Archipelago (Water Everywhere + Boost Pads + Moving Gate!)
-      { par: 5, name: 'Sky Archipelago', start: [70, 210], cup: [645, 210],
-        walls: [[190, 0, 20, 135], [190, 285, 20, 135], [490, 95, 20, 230]],
-        sands: [[260, 170, 80, 80]],
-        waters: [[220, 15, 240, 125], [220, 280, 240, 125]],
-        boosts: [{ x: 365, y: 185, w: 75, h: 50, vx: 0.6, vy: 0 }],
-        bumpers: [{ x: 575, y: 145, r: 16 }, { x: 575, y: 275, r: 16 }],
-        gates: [{ x: 530, y: 40, w: 16, h: 80, minY: 15, maxY: 315, speed: 2.2 }], portals: [] },
-
-      // Hole 7 — Par 3: Bumper Arena
-      { par: 3, name: 'Bumper Arena', start: [85, 210], cup: [630, 210],
-        walls: [[350, 155, 22, 110]],
-        sands: [], waters: [],
-        boosts: [{ x: 180, y: 70, w: 70, h: 38, vx: 0.55, vy: 0 }, { x: 180, y: 310, w: 70, h: 38, vx: 0.55, vy: 0 }],
-        bumpers: [{ x: 260, y: 210, r: 20 }, { x: 460, y: 135, r: 20 }, { x: 460, y: 285, r: 20 }, { x: 545, y: 210, r: 18 }],
-        gates: [], portals: [] },
-
-      // Hole 8 — Par 5: Double-Portal Fortress
-      { par: 5, name: 'Twin Wormholes', start: [70, 350], cup: [640, 70],
-        walls: [[230, 0, 22, 420], [470, 0, 22, 420]],
-        sands: [[280, 180, 150, 75]],
-        waters: [[280, 20, 150, 95], [510, 250, 180, 140]],
-        boosts: [{ x: 110, y: 170, w: 50, h: 65, vx: 0, vy: -0.55 }],
-        bumpers: [{ x: 355, y: 330, r: 18 }, { x: 565, y: 155, r: 18 }],
-        gates: [{ x: 350, y: 120, w: 18, h: 70, minY: 120, maxY: 260, speed: 1.9 }],
-        portals: [
-          { x1: 145, y1: 70, x2: 295, y2: 345, r: 18 },
-          { x1: 420, y1: 350, x2: 545, y2: 195, r: 18 }
-        ] },
-
-      // Hole 9 — Par 5: Championship Finale!
-      { par: 5, name: 'Grand Finale', start: [65, 210], cup: [650, 210],
-        walls: [[175, 0, 20, 155], [175, 265, 20, 155], [375, 110, 20, 200], [545, 0, 20, 150], [545, 270, 20, 150]],
-        sands: [[230, 60, 100, 75], [230, 285, 100, 75]],
-        waters: [[425, 25, 90, 105], [425, 290, 90, 105]],
-        boosts: [{ x: 245, y: 185, w: 80, h: 50, vx: 0.65, vy: 0 }],
-        bumpers: [{ x: 465, y: 210, r: 20 }, { x: 600, y: 130, r: 15 }, { x: 600, y: 290, r: 15 }],
-        gates: [{ x: 575, y: 150, w: 16, h: 75, minY: 140, maxY: 205, speed: 2.3 }],
-        portals: [] }
-    ];
+    let HOLES = generateNewCourse();
 
     let hIdx = 0, strokes = 0, scores = Array(9).fill(null), ball, lastSafe, dragging = false, dragCur = null, banner = '', bannerT = 0, portalCd = 0, courseDone = false;
 
@@ -203,15 +273,15 @@
         for (const [x,y,w,h] of H.walls) resolveWall(x,y,w,h);
         for (const g of H.gates) resolveWall(g.x, g.y, g.w, g.h);
 
-        // Bouncy Bumpers
+        // Bouncy Bumpers (1.5x SUPER BOUNCE FORCE!)
         for (const bp of H.bumpers) {
           const dx = ball.x - bp.x, dy = ball.y - bp.y, d = Math.hypot(dx, dy);
           if (d < ball.r + bp.r) {
             const nx = dx / d, ny = dy / d;
             ball.x = bp.x + nx * (ball.r + bp.r + 1); ball.y = bp.y + ny * (ball.r + bp.r + 1);
-            const boost = Math.max(5.5, spd * 1.25);
+            const boost = Math.min(18, Math.max(8.25, spd * 1.875));
             ball.vx = nx * boost; ball.vy = ny * boost;
-            Arcade.beep(780, 0.06);
+            Arcade.beep(840, 0.07);
           }
         }
 
@@ -358,8 +428,18 @@
       const r = cv.getBoundingClientRect();
       return { x: (e.clientX - r.left) * (cv.width / r.width), y: (e.clientY - r.top) * (cv.height / r.height) };
     }
+    function startNewCourse() {
+      HOLES = generateNewCourse();
+      courseDone = false;
+      scores = Array(9).fill(null);
+      loadHole(0);
+      banner = '🎲 NEW 9-HOLE COURSE GENERATED!';
+      bannerT = 85;
+      Arcade.sfxHit();
+    }
+
     cv.addEventListener('pointerdown', e => {
-      if (courseDone) { courseDone = false; scores = Array(9).fill(null); loadHole(0); return; }
+      if (courseDone) { startNewCourse(); return; }
       if (ball.vx !== 0 || ball.vy !== 0) return;
       dragging = true; dragCur = getPos(e);
     });
@@ -379,6 +459,7 @@
       dragCur = null;
     });
     document.getElementById('btn-reset-hole').onclick = () => loadHole(hIdx);
+    document.getElementById('btn-new-course').onclick = startNewCourse;
     loadHole(0);
     loop();
   </script>
