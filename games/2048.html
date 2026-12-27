@@ -76,6 +76,25 @@
       55% { transform: scale(1.14); }
       100% { transform: scale(1); }
     }
+    .game-over-overlay {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      background: rgba(5, 11, 22, 0.88);
+      backdrop-filter: blur(3px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 20;
+      animation: tilePopIn 0.25s ease forwards;
+    }
+    .game-over-overlay.show { display: flex; }
+    .go-title { font-family: var(--font-display); font-size: 24px; color: #f45b84; margin-bottom: 6px; }
+    .go-sub { font-size: 13px; color: #94a3b8; margin-bottom: 14px; }
+    .go-score { font-family: var(--font-mono); font-size: 22px; font-weight: 800; color: #fde047; margin-bottom: 16px; }
   </style>
 </head>
 <body>
@@ -97,6 +116,14 @@
           <div class="cell-bg"></div><div class="cell-bg"></div><div class="cell-bg"></div><div class="cell-bg"></div>
         </div>
         <div class="tile-layer" id="tile-layer"></div>
+        <div class="game-over-overlay" id="go-overlay" role="alert">
+          <div class="go-title">GAME OVER</div>
+          <div class="go-sub">No more moves possible!</div>
+          <div class="go-score" id="go-score">FINAL SCORE: 0</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary" id="btn-retry">↻ Play Again</button>
+          </div>
+        </div>
       </div>
       <div class="controls-hint">Arrow Keys / WASD or Swipe on mobile · Smooth 0.44s tile glide!</div>
     </div>
@@ -110,8 +137,36 @@
     };
     const SLIDE_MS = 440;
     const tileLayer = document.getElementById('tile-layer');
-    let nextId = 1, tiles = [], score = 0, prevState = null, animating = false, queuedDir = null;
+    const goOverlay = document.getElementById('go-overlay');
+    const goScoreEl = document.getElementById('go-score');
+    let nextId = 1, tiles = [], score = 0, prevState = null, animating = false, queuedDir = null, gameOver = false;
     document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('2048', '0');
+
+    function hasMoves() {
+      const active = tiles.filter(t => !t.dying);
+      if (active.length < 16) return true;
+      const g = Array.from({length:4}, () => [0,0,0,0]);
+      active.forEach(t => { g[t.r][t.c] = t.v; });
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          if (c < 3 && g[r][c] === g[r][c + 1]) return true;
+          if (r < 3 && g[r][c] === g[r + 1][c]) return true;
+        }
+      }
+      return false;
+    }
+
+    function checkGameOver() {
+      if (!hasMoves()) {
+        gameOver = true;
+        queuedDir = null;
+        Arcade.saveBest('2048', score, score);
+        document.getElementById('s-best').textContent = '🏆 BEST: ' + Arcade.getBest('2048');
+        goScoreEl.textContent = `FINAL SCORE: ${score}`;
+        goOverlay.classList.add('show');
+        Arcade.sfxLose();
+      }
+    }
 
     function cellMetrics() {
       const gap = 10;
@@ -171,6 +226,7 @@
     }
 
     function move(dir) {
+      if (gameOver) return;
       if (animating) { queuedDir = dir; return; }
       const snap = JSON.stringify({ tiles: tiles.map(({r,c,v}) => ({r,c,v})), score });
 
@@ -246,7 +302,8 @@
         syncAllDom();
         spawn();
         animating = false;
-        if (queuedDir) {
+        checkGameOver();
+        if (!gameOver && queuedDir) {
           const next = queuedDir;
           queuedDir = null;
           move(next);
@@ -255,7 +312,8 @@
     }
 
     function init() {
-      animating = false; queuedDir = null;
+      animating = false; queuedDir = null; gameOver = false;
+      goOverlay.classList.remove('show');
       tileLayer.innerHTML = '';
       tiles = []; score = 0; prevState = null;
       spawn(); spawn(); syncAllDom();
@@ -263,6 +321,7 @@
 
     window.addEventListener('resize', () => tiles.forEach(t => ensureDom(t)));
     window.addEventListener('keydown', e => {
+      if (gameOver && e.key === 'Enter') { init(); return; }
       const m = { ArrowLeft:'left', a:'left', A:'left', ArrowRight:'right', d:'right', D:'right', ArrowUp:'up', w:'up', W:'up', ArrowDown:'down', s:'down', S:'down' }[e.key];
       if (m) { e.preventDefault(); move(m); }
     });
@@ -275,9 +334,12 @@
       move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
     });
     document.getElementById('btn-new').onclick = init;
+    document.getElementById('btn-retry').onclick = init;
     document.getElementById('btn-undo').onclick = () => {
       if (!prevState || animating) return;
       const s = JSON.parse(prevState);
+      gameOver = false;
+      goOverlay.classList.remove('show');
       tileLayer.innerHTML = '';
       tiles = s.tiles.map(t => ({ id: nextId++, r: t.r, c: t.c, v: t.v }));
       score = s.score; prevState = null;
