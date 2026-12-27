@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Brillion Arcade — 25 Free Browser Games, Trivia, Mario, Mini Golf & Classics</title>
-  <meta name="description" content="Play 25 free browser games in the Brillion Arcade: Brillion Daily Trivia, Kaun Banega Crorepati, Who Wants to Be a Millionaire, Super Pixel Mario, Cosmic Mini Golf Pro, Pac-Maze, Neon Tetris, Dino Runner, Car Racing & more!" />
+  <title>Brillion Arcade — 125 Free Browser Games, Trivia, Mario, Mini Golf & Classics</title>
+  <meta name="description" content="Play 125 free browser games in the Brillion Arcade: Brillion Daily Trivia, Kaun Banega Crorepati, Who Wants to Be a Millionaire, Super Pixel Mario, Cosmic Mini Golf Pro, Pac-Maze, Neon Tetris, plus 100+ mini games with global leaderboards!" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b162c'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='800' fill='%23fde047' font-family='monospace'%3EB%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,10 +18,10 @@
     <a href="./" class="brand">
       <span class="brand-logo">🕹️</span>
       <span class="brand-name">BRILLION ARCADE</span>
-      <span class="brand-pill mono">25 GAMES</span>
+      <span class="brand-pill mono">125 GAMES</span>
     </a>
     <div class="search-wrap">
-      <input type="search" id="arcade-search" class="search-input" placeholder="Search 25 games (Mario, Golf, KBC, Tetris, Pac-Maze...)" aria-label="Search games" />
+      <input type="search" id="arcade-search" class="search-input" placeholder="Search 125 games (Mario, Golf, KBC, Sudoku, Connect 4, Blackjack...)" aria-label="Search games" />
     </div>
   </header>
 
@@ -36,7 +36,7 @@
         </p>
         <div class="hero-btns">
           <a href="/brillion/" class="btn-play-hero">PLAY BRILLION ↑</a>
-          <a href="#games-grid" class="btn-browse">Browse All 25 Games ↓</a>
+          <a href="#games-grid" class="btn-browse">Browse All 125 Games ↓</a>
         </div>
       </div>
       <div class="hero-right">
@@ -52,22 +52,23 @@
 
     <!-- Category Filter Tabs -->
     <nav class="cat-tabs" id="cat-tabs" aria-label="Game categories">
-      <button class="cat-tab active" data-cat="all">🕹️ All Games (25)</button>
-      <button class="cat-tab" data-cat="trivia">🌟 Trivia &amp; Shows (5)</button>
-      <button class="cat-tab" data-cat="nostalgic">👾 Nostalgic &amp; Golf (5)</button>
-      <button class="cat-tab" data-cat="racing">🏎️ Car &amp; Action (5)</button>
-      <button class="cat-tab" data-cat="puzzle">🧠 Puzzles &amp; Strategy (5)</button>
-      <button class="cat-tab" data-cat="classic">🎯 Reflex &amp; Classics (5)</button>
+      <button class="cat-tab active" data-cat="all">🕹️ All Games (125)</button>
+      <button class="cat-tab" data-cat="trivia">🌟 Trivia &amp; Shows (25)</button>
+      <button class="cat-tab" data-cat="nostalgic">👾 Nostalgic &amp; Golf (25)</button>
+      <button class="cat-tab" data-cat="racing">🏎️ Car &amp; Action (25)</button>
+      <button class="cat-tab" data-cat="puzzle">🧠 Puzzles &amp; Strategy (25)</button>
+      <button class="cat-tab" data-cat="classic">🎯 Reflex &amp; Classics (25)</button>
     </nav>
 
-    <!-- 20-Game Grid -->
+    <!-- 125-Game Grid -->
     <section id="games-grid" class="games-grid" aria-label="Arcade Games"></section>
   </main>
 
   <footer class="arcade-footer mono">
-    <span>BRILLION ARCADE · 25 FREE BROWSER GAMES · ZERO DOWNLOADS</span>
+    <span>BRILLION ARCADE · 125 FREE BROWSER GAMES · GLOBAL LEADERBOARDS · ZERO DOWNLOADS</span>
   </footer>
 
+  <script src="games/mini-catalog.js"></script>
   <script>
     const GAMES = [
       // TRIVIA & GAME SHOWS (5)
@@ -104,7 +105,10 @@
       { id: 'typing',      title: 'Speed Type Blitz',         cat: 'classic', emoji: '⌨️', accent: '#38bdf8', href: 'games/typing.html',        tag: 'WPM SPRINT',    desc: '30-second live typing sprint measuring Words Per Minute & accuracy.' },
       { id: 'pong',        title: 'Cyber Pong',               cat: 'classic', emoji: '🏓', accent: '#f45b84', href: 'games/pong.html',          tag: '1P OR 2P',      desc: 'Fast neon Pong vs smart AI or 2-player local mode with spin physics!' },
       { id: 'meteor',      title: 'Whack-a-Meteor',           cat: 'classic', emoji: '🔨', accent: '#fb923c', href: 'games/meteor.html',        tag: '45s FRENZY',    desc: 'Smash falling meteors & golden stars for combos — avoid the red decoy bombs!' }
-    ];
+    ].concat((window.MINI_GAMES || []).map(m => ({
+      ...m,
+      href: `games/mini.html?g=${encodeURIComponent(m.id)}`
+    })));
 
     const grid = document.getElementById('games-grid');
     const searchEl = document.getElementById('arcade-search');

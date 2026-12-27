@@ -78,6 +78,10 @@ window.Arcade = (() => {
   }
 
   function detectGameId() {
+    try {
+      const gParam = new URLSearchParams(location.search).get('g');
+      if (gParam) return gParam.replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase();
+    } catch (_) {}
     const file = (location.pathname.split('/').pop() || '').replace(/\.html?$/i, '').toLowerCase();
     return file || 'arcade';
   }

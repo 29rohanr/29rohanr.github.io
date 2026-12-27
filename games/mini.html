@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini-Game — Brillion Arcade</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .mini-stage {
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+    }
+    .mini-grid { display: grid; gap: 8px; margin: 0 auto; }
+    .mini-btn {
+      padding: 11px 16px; border-radius: 10px; border: 1.5px solid #264268;
+      background: #10203b; color: #f8fafc; font-family: var(--font-mono);
+      font-size: 13px; font-weight: 800; cursor: pointer; transition: transform 0.12s, border-color 0.12s, background 0.12s;
+    }
+    .mini-btn:hover:not(:disabled) { border-color: var(--cyan); background: #17305a; transform: translateY(-1px); }
+    .mini-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+    .mini-btn.ok { background: rgba(34,197,94,0.28); border-color: #22c55e; color: #86efac; }
+    .mini-btn.bad { background: rgba(239,68,68,0.28); border-color: #ef4444; color: #fecaca; }
+    .mini-input {
+      padding: 10px 14px; border-radius: 10px; border: 1.5px solid #264268;
+      background: #071021; color: #fff; font-family: var(--font-mono);
+      font-size: 15px; font-weight: 800; text-align: center; outline: none;
+    }
+    .mini-input:focus { border-color: var(--cyan); }
+    .mini-card {
+      width: 100%; max-width: 540px; padding: 16px; border-radius: 12px;
+      background: #091326; border: 1.5px solid #1e3354;
+    }
+    .mini-q { font-size: 18px; font-weight: 800; color: #fff; line-height: 1.4; margin: 8px 0 14px; }
+    .mini-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; width: 100%; }
+    @media (max-width: 520px) { .mini-opts { grid-template-columns: 1fr; } }
+    .mini-big { font-family: var(--font-pixel); font-size: 32px; color: #fde047; }
+    .mini-sub { font-family: var(--font-mono); font-size: 12.5px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:740px">
+    <div class="panel">
+      <div class="hud-row">
+        <span class="stat-pill" id="m-score" style="color:#fde047">SCORE: 0</span>
+        <span class="stat-pill" id="m-info" style="color:#38bdf8">READY</span>
+        <span class="stat-pill" id="m-best" style="color:#4ade80">🏆 BEST: —</span>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-cyan" id="btn-rand" style="padding:6px 10px;font-size:11.5px" title="Play a random mini-game">🎲 Random</button>
+          <button class="btn btn-primary" id="btn-restart" style="padding:6px 10px;font-size:11.5px">↻ Restart</button>
+        </div>
+      </div>
+      <div id="stage" class="mini-stage"></div>
+      <div id="hint" class="controls-hint"></div>
+    </div>
+  </div>
+  <script src="shared.js"></script>
+  <script src="mini-catalog.js"></script>
+  <script src="mini-engines-action.js"></script>
+  <script src="mini-engines-puzzle.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const gid = (params.get('g') || '').toLowerCase();
+    const game = (window.MINI_GAMES || []).find(x => x.id === gid) || window.MINI_GAMES[0];
+
+    document.title = `${game.title} — Brillion Arcade`;
+    Arcade.mountBar(`${game.emoji} ${game.title.toUpperCase()}`);
+
+    const stage = document.getElementById('stage');
+    const scoreEl = document.getElementById('m-score');
+    const infoEl = document.getElementById('m-info');
+    const bestEl = document.getElementById('m-best');
+    const hintEl = document.getElementById('hint');
+
+    let cleanupFns = [];
+    function resetCleanup() {
+      cleanupFns.forEach(fn => { try { fn(); } catch (_) {} });
+      cleanupFns = [];
+    }
+
+    const api = {
+      game,
+      stage,
+      setScore(txt) { scoreEl.textContent = txt; },
+      setInfo(txt) { infoEl.textContent = txt; },
+      setHint(txt) { hintEl.textContent = txt; },
+      onCleanup(fn) { cleanupFns.push(fn); },
+      save(num, disp, lower = false) {
+        Arcade.saveBest(game.id, num, disp ?? num, lower);
+        bestEl.textContent = '🏆 BEST: ' + Arcade.getBest(game.id, '—');
+      },
+      makeCanvas(w = 540, h = 360) {
+        stage.innerHTML = '';
+        const cv = document.createElement('canvas');
+        cv.className = 'arcade-canvas';
+        cv.width = w; cv.height = h;
+        stage.appendChild(cv);
+        return { cv, ctx: cv.getContext('2d') };
+      },
+      addKey(fn) {
+        window.addEventListener('keydown', fn);
+        cleanupFns.push(() => window.removeEventListener('keydown', fn));
+      },
+      addKeyUp(fn) {
+        window.addEventListener('keyup', fn);
+        cleanupFns.push(() => window.removeEventListener('keyup', fn));
+      },
+      setInterval(fn, ms) {
+        const id = setInterval(fn, ms);
+        cleanupFns.push(() => clearInterval(id));
+        return id;
+      },
+      setTimeout(fn, ms) {
+        const id = setTimeout(fn, ms);
+        cleanupFns.push(() => clearTimeout(id));
+        return id;
+      },
+      raf(fn) {
+        let alive = true, rid = 0;
+        const step = (t) => { if (!alive) return; fn(t); if (alive) rid = requestAnimationFrame(step); };
+        rid = requestAnimationFrame(step);
+        cleanupFns.push(() => { alive = false; cancelAnimationFrame(rid); });
+      }
+    };
+
+    function launch() {
+      resetCleanup();
+      bestEl.textContent = '🏆 BEST: ' + Arcade.getBest(game.id, '—');
+      scoreEl.textContent = 'SCORE: 0';
+      infoEl.textContent = game.tag;
+      hintEl.textContent = game.desc;
+      const engines = Object.assign({}, window.MINI_ENGINES_ACTION || {}, window.MINI_ENGINES_PUZZLE || {});
+      const fn = engines[game.engine];
+      if (fn) fn(api, game.cfg || {});
+      else stage.innerHTML = `<div class="mini-sub">Engine "${game.engine}" loading...</div>`;
+    }
+
+    document.getElementById('btn-restart').onclick = launch;
+    document.getElementById('btn-rand').onclick = () => {
+      const list = window.MINI_GAMES;
+      const pick = list[Math.floor(Math.random() * list.length)];
+      location.href = `mini.html?g=${encodeURIComponent(pick.id)}`;
+    };
+
+    launch();
+  </script>
+</body>
+</html>
