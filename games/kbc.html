@@ -734,10 +734,23 @@
       if (cam) cam.classList.toggle('speaking', isSpeaking);
     }
 
-    // Lively, dramatic MALE Indian KBC Host Voice with animated mouth & full option narration!
-    function speakHost(text, mood = 'question') {
+    // Lively, dramatic MALE Indian KBC Host Voice with animated mouth, option narration & onDone callback!
+    let speakToken = 0;
+    function speakHost(text, mood = 'question', onDone = null) {
+      const myToken = ++speakToken;
+      let finished = false;
+      const doneOnce = () => {
+        if (finished || myToken !== speakToken) return;
+        finished = true;
+        setHostSpeaking(false);
+        if (typeof onDone === 'function') onDone();
+      };
       document.getElementById('host-speech').textContent = `🎙️ "${text}"`;
-      if (!voiceOn || !('speechSynthesis' in window)) { setHostSpeaking(false); return; }
+      if (!voiceOn || !('speechSynthesis' in window)) {
+        setHostSpeaking(false);
+        if (typeof onDone === 'function') phoneTimers.push(setTimeout(doneOnce, 1300));
+        return;
+      }
       try {
         window.speechSynthesis.cancel();
         const pref = pickIndianMaleVoice();
@@ -745,15 +758,20 @@
         if (tag && pref) tag.textContent = `🎙️ ${pref.name.slice(0, 26)}`;
         const profiles = {
           question: { pitch: 0.92, rate: 0.98 },
-          lock:     { pitch: 0.86, rate: 0.88 },
-          win:      { pitch: 1.04, rate: 1.05 },
-          jackpot:  { pitch: 1.08, rate: 1.07 },
-          wrong:    { pitch: 0.84, rate: 0.88 },
+          lock:     { pitch: 0.87, rate: 0.96 },
+          win:      { pitch: 1.04, rate: 1.04 },
+          jackpot:  { pitch: 1.08, rate: 1.05 },
+          wrong:    { pitch: 0.84, rate: 0.90 },
           lifeline: { pitch: 0.98, rate: 1.03 }
         };
         const prof = profiles[mood] || profiles.question;
         const parts = String(text).split(/(?<=[!?…])\s+|\.\.\.\s*/).filter(Boolean);
+        if (!parts.length) { doneOnce(); return; }
         let activeCount = parts.length;
+        // Safety fallback in case browser speechSynthesis drops onend
+        if (typeof onDone === 'function') {
+          phoneTimers.push(setTimeout(doneOnce, Math.max(3500, String(text).length * 95)));
+        }
         parts.forEach((seg, si) => {
           const u = new SpeechSynthesisUtterance(seg);
           if (pref) { u.voice = pref; u.lang = pref.lang; }
@@ -762,14 +780,15 @@
           u.pitch = Math.min(1.12, Math.max(0.80, prof.pitch + lift + (si % 2 === 1 ? 0.02 : 0)));
           u.rate = prof.rate;
           u.volume = Math.max(0.15, Arcade.getVolumeScale());
-          u.onstart = () => setHostSpeaking(true);
+          u.onstart = () => { if (myToken === speakToken) setHostSpeaking(true); };
           u.onend = u.onerror = () => {
+            if (myToken !== speakToken) return;
             activeCount--;
-            if (activeCount <= 0) setHostSpeaking(false);
+            if (activeCount <= 0) doneOnce();
           };
           window.speechSynthesis.speak(u);
         });
-      } catch (_) { setHostSpeaking(false); }
+      } catch (_) { doneOnce(); }
     }
 
     function setStudioMood(mood) {
@@ -1034,17 +1053,31 @@
       btn.classList.add('locked');
       setStudioMood('lock');
       sfxLock();
-      speakHost(`Computer ji... Option ${L[i]} ko lock kiya jaaye!`, 'lock');
+      speakHost(`Computer ji, Option ${L[i]} ko lock kiya jaaye!`, 'lock');
 
-      // Progressive suspense wait time before revealing the right answer (longer & tenser from Q11 onwards!)
-      const revealMs = idx < 5 ? 850 : (idx < 10 ? 1350 : (1950 + (idx - 10) * 420));
-      if (idx >= 5) {
-        document.getElementById('studio-stage')?.classList.add('suspense-dim');
-        showBanner(idx >= 10 ? `🔒 LOCKED IN FOR ${PRIZES[idx]}... HOLDING BREATH...` : `🔒 OPTION ${L[i]} LOCKED...`);
-        const beats = idx >= 10 ? Math.min(4, 2 + Math.floor((idx - 10) / 2)) : 1;
-        for (let b = 0; b < beats; b++) {
-          phoneTimers.push(setTimeout(() => sfxHeartbeat(), 520 + b * 780));
+      // Exact KBC suspense durations: Q1-5: 2.5s | Q6-10: 4.5s | Q11: 6s | Q12: 7s | Q13: 10s | Q14: 15s | Q15: 20s | Q16: 30s
+      const SUSPENSE_MS = [2500,2500,2500,2500,2500, 4500,4500,4500,4500,4500, 6000, 7000, 10000, 15000, 20000, 30000];
+      const revealMs = SUSPENSE_MS[Math.min(idx, 15)];
+
+      document.getElementById('studio-stage')?.classList.add('suspense-dim');
+      showBanner(`🔒 OPTION ${L[i]} LOCKED FOR ${PRIZES[idx]}... (${Math.round(revealMs / 1000)}s SUSPENSE)`);
+
+      // Live Amitabh Bachchan suspense commentary timed across the suspense window!
+      const suspenseLines = [];
+      if (revealMs >= 4500)  suspenseLines.push([2100, `Aapne Option ${L[i]}, ${item.o[i]}, par vishwas jataya hai... dekhte hain Computer ji kya kehte hain!`]);
+      if (revealMs >= 7000)  suspenseLines.push([5400, `Poore studio mein sannata chha gaya hai! ${PRIZES[idx]} daav par lage hain!`]);
+      if (revealMs >= 15000) suspenseLines.push([9500, `Dil ki dhadkan tez ho rahi hai... kya yeh jawab aapko aage le jayega, ya safar yahin rukega?`]);
+      if (revealMs >= 20000) suspenseLines.push([14500, `Yeh itihas rachne ka pal hai! Sabki nazrein aapki computer screen par tiki hui hain!`]);
+      if (revealMs >= 30000) suspenseLines.push([21500, `Saat Crore ka sawal! Aakhiri kuch pal... Computer ji, bataiye kya yeh sahi jawab hai!`]);
+      suspenseLines.forEach(([ms, line]) => {
+        if (ms < revealMs - 1200) {
+          phoneTimers.push(setTimeout(() => speakHost(line, 'lock'), ms));
         }
+      });
+
+      // Rhythmic heartbeat thumps throughout the suspense countdown
+      for (let t = 900; t < revealMs - 400; t += 1350) {
+        phoneTimers.push(setTimeout(() => sfxHeartbeat(), t));
       }
 
       phoneTimers.push(setTimeout(() => {
@@ -1075,12 +1108,17 @@
           if (idx === 15) {
             endGame(`🎉 MAHA-CROREPATI!! You conquered all 16 questions and won ${PRIZES[15]}!!`, PRIZES[15]);
           } else if (idx === 9) {
-            speakHost(`Sahi jawab!! You reached ₹3,20,000! Get ready for the 90-second Super Sandook Redemption Round! Score 8 out of 10 to keep ₹1,00,000 bonus cash OR revive a lifeline!`, 'jackpot');
-            setTimeout(() => startRedemptionRound(), 1800);
+            // Wait until Amitabh finishes speaking before opening Super Sandook!
+            speakHost(`Sahi jawab!! You reached ₹3,20,000! Get ready for the 90-second Super Sandook Redemption Round! Score 8 out of 10 to keep ₹1,00,000 bonus cash OR revive a lifeline!`, 'jackpot', () => {
+              startRedemptionRound();
+            });
           } else {
+            // Wait until Amitabh is FULLY DONE talking before transitioning to the next question!
             const praise = idx >= 14 ? `Adbhut!! Ek Crore!! The entire studio is on its feet! You win ${PRIZES[idx]}!` : `Sahi jawab!! Brilliant! You win ${PRIZES[idx]}!`;
-            speakHost(praise, idx >= 14 ? 'jackpot' : 'win');
-            setTimeout(() => { idx++; transitionToQuestion(); }, idx >= 11 ? 2200 : 1450);
+            speakHost(praise, idx >= 14 ? 'jackpot' : 'win', () => {
+              idx++;
+              transitionToQuestion();
+            });
           }
         } else {
           if (doubleDipActive) {
